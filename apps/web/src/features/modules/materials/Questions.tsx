@@ -93,7 +93,7 @@ function FoundQuestions({ q }: { q: Questions }) {
       )}
       <ul
         aria-label="Questions found"
-        className="divide-line border-line grid max-h-[40vh] divide-y overflow-y-auto rounded-lg border px-3"
+        className="divide-line border-line flex max-h-[40vh] flex-col divide-y overflow-y-auto rounded-lg border px-3"
       >
         {q.questions.map((question) => {
           const topic = question.topics[0]?.name;
@@ -106,7 +106,7 @@ function FoundQuestions({ q }: { q: Questions }) {
           return (
             <li
               key={question.id}
-              className="flex min-h-11 flex-wrap items-baseline gap-x-3 gap-y-0.5 py-2 text-sm"
+              className="grid min-h-11 shrink-0 grid-cols-[3.5rem_1fr] items-baseline gap-x-2 py-2 text-sm"
               style={{ paddingLeft: `${(depth.get(question.id) ?? 0) * 1.25}rem` }}
             >
               <span className="font-medium tabular-nums">{question.number}</span>
