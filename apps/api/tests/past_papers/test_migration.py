@@ -128,3 +128,28 @@ def test_0030_goes_down_and_up(migrated_db: None) -> None:
     finally:
         command.upgrade(CONFIG, "head")
     assert asyncio.run(_transcription_schema()) == (True, True)
+
+
+async def _parsing_schema() -> tuple[set[str], bool]:
+    connection = await _connect()
+    try:
+        columns = await connection.fetch(
+            "SELECT column_name FROM information_schema.columns "
+            "WHERE table_name = 'past_papers' "
+            "AND column_name IN ('parse_error', 'parse_model', 'ai_total')"
+        )
+        index = await connection.fetchval(
+            "SELECT count(*) FROM pg_indexes WHERE indexname = 'uq_jobs_one_pending_parse'"
+        )
+        return {row["column_name"] for row in columns}, bool(index)
+    finally:
+        await connection.close()
+
+
+def test_0031_goes_down_and_up(migrated_db: None) -> None:
+    command.downgrade(CONFIG, "0030")
+    try:
+        assert asyncio.run(_parsing_schema()) == (set(), False)
+    finally:
+        command.upgrade(CONFIG, "head")
+    assert asyncio.run(_parsing_schema()) == ({"parse_error", "parse_model", "ai_total"}, True)

@@ -54,6 +54,13 @@ class Job(TimestampedBase):
             unique=True,
             postgresql_where=text("kind = 'transcribe_pages' AND status IN ('queued', 'running')"),
         ),
+        # At most one pending parse per paper (ADR 0037).
+        Index(
+            "uq_jobs_one_pending_parse",
+            text("(payload ->> 'material_id')"),
+            unique=True,
+            postgresql_where=text("kind = 'parse_paper' AND status IN ('queued', 'running')"),
+        ),
     )
 
     user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))

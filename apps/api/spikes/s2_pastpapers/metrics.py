@@ -16,28 +16,12 @@ import re
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
 
+# Moved into the app (ADR 0037); re-exported for the spike's scoring.
+from app.services.past_papers.parsing import normalise, qualify
+
+__all__ = ["normalise", "qualify"]
+
 JACCARD_AGREES = 0.5
-_TOKENS = re.compile(r"[0-9]+|[a-z]+")
-_PREFIXES = ("question", "q", "vraag")
-
-
-def normalise(number: str) -> str:
-    tokens = _TOKENS.findall(number.lower())
-    while tokens and tokens[0] in _PREFIXES:
-        tokens = tokens[1:]
-    return ".".join(tokens)
-
-
-def qualify(number: str, parent: str | None) -> str:
-    """The full number: a bare label ("a", "(b)", "2") under a parent ("3") becomes "3.a",
-    "3.b", "3.2"; a number that already starts with its parent is kept. Code, not the model,
-    so a reply that gives only the local label still lands on the right part."""
-    if not parent:
-        return number
-    own, head = normalise(number), normalise(parent)
-    if not head or own == head or own.startswith(head + "."):
-        return number
-    return f"{head}.{own}"
 
 
 def jaccard(a: Iterable[str], b: Iterable[str]) -> float:

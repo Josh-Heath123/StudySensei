@@ -5,19 +5,26 @@ text runs from its anchor to the next part's anchor (at most ``MAX_PART_CHARS``)
 question's stem (the text just before the question's first part, at most ``STEM_CHARS``).
 """
 
-import re
 from collections.abc import Sequence
 from dataclasses import dataclass
 
 from app.ai.sources import NEARLY_EMPTY_CHARS
+from app.services.past_papers.parsing import find_anchor, words_of
 from app.services.past_papers.transcription import needs_transcription
 
 MAX_PART_CHARS = 1200
 STEM_CHARS = 400
-_WORD = re.compile(r"[a-z0-9]+")
 
 # Moved into the app (ADR 0034); re-exported for the spike's runs.
-__all__ = ["NEARLY_EMPTY_CHARS", "Anchor", "Cut", "cut_parts", "needs_transcription"]
+__all__ = [
+    "NEARLY_EMPTY_CHARS",
+    "Anchor",
+    "Cut",
+    "cut_parts",
+    "find_anchor",
+    "needs_transcription",
+    "words_of",
+]
 
 
 @dataclass(frozen=True)
@@ -34,28 +41,8 @@ class Cut:
     found: bool  # whether the anchor was found in the text
 
 
-def _words(text: str) -> list[tuple[str, int]]:
-    """Lower-case words with their start offsets."""
-    return [(m.group(), m.start()) for m in _WORD.finditer(text.lower())]
-
-
-def find_anchor(words: Sequence[tuple[str, int]], first_words: str, start: int) -> int | None:
-    """The word index where ``first_words`` (up to its first 6 words) begins, at or after
-    word ``start``; a shorter prefix (down to 3 words) is tried when the whole isn't found."""
-    wanted = _WORD.findall(first_words.lower())[:6]
-    tokens = [w for w, _ in words]
-    for size in range(len(wanted), min(3, len(wanted)) - 1, -1):
-        probe = wanted[:size]
-        if not probe:
-            break
-        for i in range(start, len(tokens) - size + 1):
-            if tokens[i : i + size] == probe:
-                return i
-    return None
-
-
 def cut_parts(text: str, anchors: Sequence[Anchor]) -> list[Cut]:
-    words = _words(text)
+    words = words_of(text)
     positions: list[int | None] = []
     cursor = 0
     for anchor in anchors:
