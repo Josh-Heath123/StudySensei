@@ -2,6 +2,23 @@
 
 Newest first. 3–5 lines per session: what was done, what was decided, what's next.
 
+## 2026-12-07: Phase 6, task 2 (opt-in transcription of scanned pages)
+
+- **From #54's review:** an own script can't change kind (409, "Untick that in Paper details first"; ADR 0034 replaces
+  0033's consequence); `merge_topics` scrubs titles; `scrub_text` replaces student numbers (`u12345678` → `[id]`) and
+  email addresses in every text `sources.py` returns for a prompt (Hypothesis properties).
+- **Rules and data (ADR 0034, migration 0030):** `page_transcriptions` (no FK to pages); `transcribable_pages` decides
+  in a query (past paper, AI on, not an own script, year and sitting set; page scanned or under 200 characters, not
+  left out, not done) with a reason code; `paper_pages_for_prompt` for task 3; `redact_text` broadened (staff labels,
+  a name on the next line, titled names in capitals).
+- **Job, API and UI:** `transcribe_pages` re-checks each page before and after its call, saves as it goes, at most 40
+  pages a run; `GET/POST /materials/{id}/transcription`, `PageOut.transcription`; Paper details' Scanned pages with a
+  consent dialog (count, thumbnails, providers), progress on the row, Try again, and "Transcribed by AI" in the
+  viewer; vitest per state and one e2e with the AI stubbed. CLI `app.past_papers.transcribe`.
+- **Real-data run not done:** the pre-check found no year or sitting on any of the 8 dev-DB papers and no left-out
+  pages (13 expected on one), so no page was sent and the dev DB wasn't migrated. It waits for the Paper details.
+- **Next:** the owner enters Paper details; then the COS330 run (17 pages expected), then task 3.
+
 ## 2026-12-07: Phase 6, task 1 (past-paper details and past-question tables)
 
 - **From #53's review:** past papers, tests and assignments are never tutor or practice sources (`ASSESSMENT_KINDS`,

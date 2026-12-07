@@ -26,6 +26,11 @@ reflects them. Camera and voice support the study session. They are not the prod
    - "This is my own answered script" turns AI off for that paper for good (until the student turns it back on); own
      scripts are never sent to AI or parsed. Past papers, tests and assignments are never the tutor's or practice's
      sources
+   - a scanned paper's pages can be transcribed with AI, by choice, from Paper details: only once its year and sitting
+     are set, and never a left-out page or an own script. The student first sees how many pages will go and a
+     thumbnail of each, and is told they go as images to Google Gemini (or Groq) on free tiers that may keep them.
+     Progress shows as "Transcribing: 3 of 9 pages"; a failed run continues where it stopped, and each page's text
+     shows under its image, labelled "Transcribed by AI". An own script can't change kind until it's unticked
    - once past papers are processed, the module shows its assessment profile
 3. **Today:** the next study block and _why it was chosen_ (for example, "Thermodynamics: entropy. Exam in 12 days. Seen in 4 of 5
    past papers. Last practice score 62 %."), plus reviews due and upcoming deadlines.
