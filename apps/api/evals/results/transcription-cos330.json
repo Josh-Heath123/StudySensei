@@ -1,0 +1,70 @@
+{
+  "eval": "transcription-cos330",
+  "date": "2026-12-07",
+  "target": {
+    "labels": 59,
+    "marks": 59
+  },
+  "papers": {
+    "ST1 2012": {
+      "pages": 2,
+      "parts": 11,
+      "labels_found": 11,
+      "marks_found": 11,
+      "missed_labels": [],
+      "missed_marks": []
+    },
+    "ST1 2014": {
+      "pages": 0,
+      "parts": 0,
+      "labels_found": 0,
+      "marks_found": 0,
+      "missed_labels": [],
+      "missed_marks": []
+    },
+    "ST1 2016": {
+      "pages": 9,
+      "parts": 33,
+      "labels_found": 33,
+      "marks_found": 33,
+      "missed_labels": [],
+      "missed_marks": []
+    },
+    "ST1 2017": {
+      "pages": 0,
+      "parts": 0,
+      "labels_found": 0,
+      "marks_found": 0,
+      "missed_labels": [],
+      "missed_marks": []
+    },
+    "ST1 2018": {
+      "pages": 6,
+      "parts": 15,
+      "labels_found": 15,
+      "marks_found": 15,
+      "missed_labels": [],
+      "missed_marks": []
+    }
+  },
+  "overall": {
+    "pages": 17,
+    "parts": 59,
+    "labels_found": 59,
+    "marks_found": 59,
+    "labels_pct": 100.0,
+    "marks_pct": 100.0
+  },
+  "models": {
+    "gemini/gemini-3.5-flash-lite": {
+      "ok": 17
+    }
+  },
+  "calls": 17,
+  "turned_away": 0,
+  "redactions": {
+    "[name]": 2,
+    "[id]": 0,
+    "[email]": 0
+  }
+}
