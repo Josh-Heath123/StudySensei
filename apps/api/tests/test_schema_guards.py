@@ -40,6 +40,9 @@ COMPOSITE_PARENTS = {
     # Practice (ADR 0025); their topic FKs go through module_id.
     "practice_generations": {"modules"},
     "practice_items": {"modules", "practice_generations"},
+    # Past questions (ADR 0033): their paper through user_id; materials and parents through
+    # module_id and material_id.
+    "past_questions": {"past_papers"},
 }
 
 

@@ -5,6 +5,7 @@ from app.models.ai import AIUsage
 from app.models.base import Base
 from app.models.jobs import Job
 from app.models.materials import Chunk, Material, MaterialPage
+from app.models.past_papers import PastPaper, PastQuestion, PastQuestionTopic
 from app.models.planning import AvailabilityException, AvailabilityRule
 from app.models.plans import PlanBlock, PlanVersion
 from app.models.practice import (
@@ -37,6 +38,9 @@ __all__ = [
     "Message",
     "MessageSource",
     "Module",
+    "PastPaper",
+    "PastQuestion",
+    "PastQuestionTopic",
     "PlanBlock",
     "PlanVersion",
     "PracticeGeneration",
