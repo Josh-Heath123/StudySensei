@@ -9,6 +9,7 @@ the student turns it off for their own submissions.
 """
 
 import uuid
+from typing import TYPE_CHECKING
 
 from pgvector.sqlalchemy import Vector
 from sqlalchemy import (
@@ -25,10 +26,13 @@ from sqlalchemy import (
     true,
 )
 from sqlalchemy.dialects.postgresql import TSVECTOR
-from sqlalchemy.orm import Mapped, mapped_column
+from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.models.academics import _in
 from app.models.base import TimestampedBase
+
+if TYPE_CHECKING:
+    from app.models.past_papers import PastPaper
 
 MATERIAL_KINDS = (
     "slides",
@@ -84,6 +88,15 @@ class Material(TimestampedBase):
     status: Mapped[str] = mapped_column(String(20), default="uploaded", server_default="uploaded")
     error: Mapped[str | None] = mapped_column(Text)
     allow_ai: Mapped[bool] = mapped_column(Boolean, default=True, server_default=true())
+    # A past paper's details (ADR 0033). Read-only here and never lazy-loaded: load it with
+    # selectinload (services/materials.py); services/past_papers.py writes the rows.
+    paper: Mapped["PastPaper | None"] = relationship(
+        primaryjoin="and_(Material.id == foreign(PastPaper.material_id), "
+        "Material.user_id == foreign(PastPaper.user_id))",
+        uselist=False,
+        viewonly=True,
+        lazy="raise",
+    )
 
 
 class MaterialPage(TimestampedBase):

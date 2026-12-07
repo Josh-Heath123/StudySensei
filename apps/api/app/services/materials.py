@@ -18,12 +18,15 @@ from typing import BinaryIO
 from sqlalchemy import delete, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import selectinload
 
 from app.ai.sources import scrub_title
 from app.jobs import queue
 from app.jobs.kinds import EXTRACT_TEXT
 from app.models import Job, Material, MaterialPage
 from app.schemas.materials import MaterialKind, MaterialUpdate
+from app.schemas.past_papers import PaperDetails
+from app.services import past_papers
 from app.services.academics.modules import get_module
 from app.services.errors import Conflict, Invalid, NotFound, TooLarge, Unsupported
 from app.services.filetypes import NotAllowed, detect
@@ -87,8 +90,12 @@ async def upload_material(
     title: str | None,
     allow_ai: bool,
     max_bytes: int,
+    paper: PaperDetails | None = None,
 ) -> Material:
+    """Upload a file. A past paper may carry its details (``paper``); any other kind may not."""
     await get_module(session, module_id, user_id=user_id)
+    if paper is not None and paper.given() and kind != past_papers.PAST_PAPER:
+        raise Invalid(past_papers.ONLY_FOR_PAST_PAPERS)
     filename = PurePath(filename.replace("\\", "/")).name[:255]  # never trust a client path
     async with _spooled(source, max_bytes) as spooled:
         if spooled.size == 0:
@@ -121,13 +128,14 @@ async def upload_material(
             if "uq_materials_module_sha256" not in str(exc.orig):
                 raise
             raise Conflict("This file is already in the module.") from exc
+        if kind == past_papers.PAST_PAPER:
+            await past_papers.add_paper(session, material, paper)
 
         # Always (re)write the blob: atomic, and a concurrent delete can't leave a row without one.
         await asyncio.to_thread(storage.put, blob_key(user_id, spooled.sha256), spooled.path)
         queue.enqueue(session, EXTRACT_TEXT, {"material_id": str(material.id)}, user_id=user_id)
         await session.commit()
-        await session.refresh(material)
-        return material
+        return await get_material(session, material.id, user_id=user_id)
 
 
 async def _in_module(
@@ -147,8 +155,10 @@ async def list_materials(
     await get_module(session, module_id, user_id=user_id)
     result = await session.scalars(
         select(Material)
+        .options(selectinload(Material.paper))
         .where(Material.user_id == user_id, Material.module_id == module_id)
         .order_by(Material.created_at.desc(), Material.id.desc())
+        .execution_options(populate_existing=True)
     )
     return list(result)
 
@@ -156,8 +166,12 @@ async def list_materials(
 async def get_material(
     session: AsyncSession, material_id: uuid.UUID, *, user_id: uuid.UUID
 ) -> Material:
+    """The user's material, with its past-paper details loaded (in one more query)."""
     material = await session.scalar(
-        select(Material).where(Material.id == material_id, Material.user_id == user_id)
+        select(Material)
+        .options(selectinload(Material.paper))
+        .where(Material.id == material_id, Material.user_id == user_id)
+        .execution_options(populate_existing=True)
     )
     if material is None:
         raise NotFound("Material")
@@ -167,12 +181,20 @@ async def get_material(
 async def update_material(
     session: AsyncSession, material_id: uuid.UUID, data: MaterialUpdate, *, user_id: uuid.UUID
 ) -> Material:
+    """Change the title, kind or AI switch. A change of kind to or from past paper adds or
+    removes its details (and its questions) in the same transaction."""
     material = await get_material(session, material_id, user_id=user_id)
-    for field, value in data.model_dump(exclude_unset=True).items():
+    changes = data.model_dump(exclude_unset=True)
+    past_papers.check_allow_ai(material, changes.get("allow_ai"))
+    kind = changes.get("kind", material.kind)
+    if material.kind == past_papers.PAST_PAPER and kind != past_papers.PAST_PAPER:
+        await past_papers.drop_paper(session, material)
+    elif material.kind != past_papers.PAST_PAPER and kind == past_papers.PAST_PAPER:
+        await past_papers.add_paper(session, material)
+    for field, value in changes.items():
         setattr(material, field, value)
     await session.commit()
-    await session.refresh(material)
-    return material
+    return await get_material(session, material_id, user_id=user_id)
 
 
 async def _forget_blobs(
@@ -248,8 +270,7 @@ async def retry_material(
     material.error = None
     queue.enqueue(session, EXTRACT_TEXT, {"material_id": str(material.id)}, user_id=user_id)
     await session.commit()
-    await session.refresh(material)
-    return material
+    return await get_material(session, material_id, user_id=user_id)
 
 
 async def list_pages(

@@ -688,7 +688,9 @@ export interface paths {
      * Upload Material
      * @description Upload one file (at most 50 MB) to the module and queue it for processing.
      *
-     *     The same file twice in one module is a 409; a wrong type is a 415.
+     *     A past paper may carry its year, sitting, printed total and whether it's the student's own
+     *     answered script (which turns AI off); for any other kind those fields are a 422. The same
+     *     file twice in one module is a 409; a wrong type is a 415.
      */
     post: operations["upload_material_modules__module_id__materials_post"];
     delete?: never;
@@ -718,8 +720,38 @@ export interface paths {
     /**
      * Update Material
      * @description Change the title, the kind or whether AI may process it.
+     *
+     *     Changing the kind away from past paper removes its details and past questions. Turning AI
+     *     on for your own script is a 422.
      */
     patch: operations["update_material_materials__material_id__patch"];
+    trace?: never;
+  };
+  "/materials/{material_id}/paper": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Get Paper
+     * @description A past paper's details. 404 unless the material is yours and a past paper.
+     */
+    get: operations["get_paper_materials__material_id__paper_get"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    /**
+     * Update Paper
+     * @description Change a past paper's year, sitting, printed total, left-out pages or own-script flag.
+     *
+     *     Left-out pages are stored sorted, each within the page count (422 otherwise). Marking it
+     *     your own script turns AI off for it; AI stays off when you unmark it.
+     */
+    patch: operations["update_paper_materials__material_id__paper_patch"];
     trace?: never;
   };
   "/materials/{material_id}/retry": {
@@ -1998,6 +2030,14 @@ export interface components {
        * @default true
        */
       allow_ai: boolean;
+      /** Year */
+      year?: number | null;
+      /** Sitting */
+      sitting?: ("test_1" | "test_2" | "test_3" | "exam" | "supplementary" | "other") | null;
+      /** Printed Total */
+      printed_total?: number | string | null;
+      /** Own Submission */
+      own_submission?: boolean | null;
     };
     /**
      * CalendarFeedCreatedOut
@@ -2658,6 +2698,7 @@ export interface components {
       error: string | null;
       /** Allow Ai */
       allow_ai: boolean;
+      paper: components["schemas"]["PastPaperSummary"] | null;
       /**
        * Created At
        * Format: date-time
@@ -2960,6 +3001,53 @@ export interface components {
       char_count: number;
       /** Is Scanned */
       is_scanned: boolean;
+    };
+    /** PastPaperOut */
+    PastPaperOut: {
+      /** Year */
+      year: number | null;
+      /** Sitting */
+      sitting: ("test_1" | "test_2" | "test_3" | "exam" | "supplementary" | "other") | null;
+      /** Printed Total */
+      printed_total: number | null;
+      /** Excluded Pages */
+      excluded_pages: number[];
+      /** Own Submission */
+      own_submission: boolean;
+      /**
+       * Parse Status
+       * @enum {string}
+       */
+      parse_status: "not_parsed" | "parsing" | "needs_review" | "confirmed" | "failed";
+      /** Question Count */
+      question_count: number;
+    };
+    /**
+     * PastPaperSummary
+     * @description What the materials list shows of a past paper.
+     */
+    PastPaperSummary: {
+      /** Year */
+      year: number | null;
+      /** Sitting */
+      sitting: ("test_1" | "test_2" | "test_3" | "exam" | "supplementary" | "other") | null;
+      /** Own Submission */
+      own_submission: boolean;
+      /** Excluded Page Count */
+      excluded_page_count: number;
+    };
+    /** PastPaperUpdate */
+    PastPaperUpdate: {
+      /** Year */
+      year?: number | null;
+      /** Sitting */
+      sitting?: ("test_1" | "test_2" | "test_3" | "exam" | "supplementary" | "other") | null;
+      /** Printed Total */
+      printed_total?: number | string | null;
+      /** Excluded Pages */
+      excluded_pages?: number[] | null;
+      /** Own Submission */
+      own_submission?: boolean | null;
     };
     /** PlanBlockOut */
     PlanBlockOut: {
@@ -5690,6 +5778,72 @@ export interface operations {
         };
         content: {
           "application/json": components["schemas"]["MaterialOut"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  get_paper_materials__material_id__paper_get: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        material_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["PastPaperOut"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  update_paper_materials__material_id__paper_patch: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        material_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["PastPaperUpdate"];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["PastPaperOut"];
         };
       };
       /** @description Validation Error */

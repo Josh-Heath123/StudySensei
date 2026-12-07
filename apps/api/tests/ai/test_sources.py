@@ -157,9 +157,7 @@ async def test_assessment_chunks_are_never_sources_even_with_ai_on(
     assert set(
         await session.scalars(select(Material.allow_ai).where(Material.id.in_(ids_in_order)))
     ) == {True}
-    ids = list(
-        await session.scalars(select(Chunk.id).where(Chunk.material_id.in_(ids_in_order)))
-    )
+    ids = list(await session.scalars(select(Chunk.id).where(Chunk.material_id.in_(ids_in_order))))
     assert len(ids) == 4
     found = await chunks_for_prompt(session, ids, user_id=user_id)
     assert [c.text for c in found] == [SHARED]

@@ -92,6 +92,10 @@ class PastPaper(Base):
         DateTime(timezone=True), server_default=func.now(), onupdate=func.now()
     )
 
+    @property
+    def excluded_page_count(self) -> int:
+        return len(self.excluded_pages)
+
 
 class PastQuestion(TimestampedBase):
     """One marked part of a paper. Its ``anchor`` (first words) stays in the database: never

@@ -18,10 +18,10 @@ import uuid
 from collections.abc import Sequence
 from dataclasses import dataclass
 
-from sqlalchemy import select, tuple_
+from sqlalchemy import any_, not_, or_, select, tuple_
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.models import Chunk, Material, MaterialPage
+from app.models import Chunk, Material, MaterialPage, PastPaper
 from app.services.errors import Invalid, NotFound
 
 AI_OFF = "AI is turned off for this material."
@@ -52,6 +52,7 @@ def scrub_title(title: str) -> str:
     if scrubbed == title:
         return title
     return _SPACES.sub(" ", scrubbed).strip()
+
 
 # Every system prompt that carries course text says this, and the text sits inside tags
 # labelled as material (``<material>``).
@@ -178,15 +179,27 @@ async def first_chunks_on_pages(
 async def material_pages_for_prompt(
     session: AsyncSession, material_id: uuid.UUID, *, user_id: uuid.UUID
 ) -> tuple[str, list[SourcePage]]:
-    """A material's title and every page for a prompt (scanned pages flagged, with no text).
+    """A material's title and its pages for a prompt (scanned pages flagged, with no text).
 
-    Raises ``Invalid`` if the material has ``allow_ai`` off, ``NotFound`` if it isn't the user's.
+    This is the paper pipeline's way in too: a past paper's left-out pages are not returned
+    at all (not even as empty pages). Raises ``Invalid`` if the material has ``allow_ai`` off
+    or is the student's own script, ``NotFound`` if it isn't the user's.
     """
-    material = await session.scalar(
-        select(Material).where(Material.id == material_id, Material.user_id == user_id)
-    )
-    if material is None:
+    row = (
+        await session.execute(
+            select(Material, PastPaper.own_submission)
+            .outerjoin(
+                PastPaper,
+                (PastPaper.material_id == Material.id) & (PastPaper.user_id == Material.user_id),
+            )
+            .where(Material.id == material_id, Material.user_id == user_id)
+        )
+    ).first()
+    if row is None:
         raise NotFound("Material")
+    material, own_submission = row
+    if own_submission:
+        raise Invalid(OWN_SUBMISSION)
     if not material.allow_ai:
         raise Invalid(AI_OFF)
     rows = await session.execute(
@@ -200,11 +213,20 @@ async def material_pages_for_prompt(
             Material,
             (Material.id == MaterialPage.material_id) & (Material.user_id == MaterialPage.user_id),
         )
+        .outerjoin(
+            PastPaper,
+            (PastPaper.material_id == Material.id) & (PastPaper.user_id == Material.user_id),
+        )
         .where(
             MaterialPage.user_id == user_id,
             MaterialPage.material_id == material_id,
-            # Checked again in the query, so a flag turned off meanwhile still holds.
+            # Checked again in the query, so a flag changed meanwhile still holds.
             Material.allow_ai.is_(True),
+            or_(
+                PastPaper.material_id.is_(None),
+                PastPaper.own_submission.is_(False)
+                & not_(MaterialPage.page_number == any_(PastPaper.excluded_pages)),
+            ),
         )
         .order_by(MaterialPage.page_number)
     )

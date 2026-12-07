@@ -50,9 +50,7 @@ async def test_a_number_is_unique_on_its_paper(session: AsyncSession, alice: Row
     await assert_rejected(session, question(paper, "2.a", position=1))
 
 
-async def test_a_topic_from_another_module_is_rejected(
-    session: AsyncSession, alice: Rows
-) -> None:
+async def test_a_topic_from_another_module_is_rejected(session: AsyncSession, alice: Rows) -> None:
     other = await make_rows(session, alice.user, code="COS301")
     paper = await add_paper(session, alice.user, alice.module)
     row = await added(session, question(paper))
