@@ -285,7 +285,24 @@ class LLMClient:
         reasoning_effort: ReasoningEffort | None = None,
     ) -> str:
         """``reasoning_effort`` overrides the routes' configured level for this call."""
-        text, _ = await self._complete(
+        result = await self.complete_text_result(
+            role, messages, purpose=purpose, user_id=user_id, reasoning_effort=reasoning_effort
+        )
+        return result.value
+
+    async def complete_text_result(
+        self,
+        role: AIRole,
+        messages: list[Message],
+        *,
+        purpose: str,
+        user_id: uuid.UUID,
+        reasoning_effort: ReasoningEffort | None = None,
+        budget: CallBudget | None = None,
+    ) -> AIResult[str]:
+        """``complete_text``, bounded by ``budget`` and saying which provider and model
+        answered."""
+        text, route = await self._complete(
             role,
             messages,
             purpose=purpose,
@@ -293,9 +310,9 @@ class LLMClient:
             json_mode=False,
             check=None,
             effort=reasoning_effort,
-            budget=None,
+            budget=budget,
         )
-        return text
+        return AIResult(text, route)
 
     async def complete_json[T: BaseModel](
         self,

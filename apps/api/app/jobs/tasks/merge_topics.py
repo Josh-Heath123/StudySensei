@@ -2,7 +2,8 @@
 
 Queued when the module's last pending extract_topics job ends, and from "Build topic
 map". Existing topics go in as fixed anchors; ``apply_merge`` only adds what's new.
-Only proposals of materials that are still eligible (``allow_ai`` on) are sent.
+Only proposals of materials that are still eligible (``allow_ai`` on) are sent, under their
+titles through ``scrub_title``.
 """
 
 import asyncio
@@ -12,6 +13,7 @@ from sqlalchemy import select
 
 from app.ai.client import CallBudget, get_llm_client, json_instruction
 from app.ai.errors import AICallLimitReached, AIInvalidOutput
+from app.ai.sources import scrub_title
 from app.ai.usage import job_calls
 from app.core.config import get_settings
 from app.jobs.context import JobContext, JobError
@@ -76,7 +78,9 @@ async def run(ctx: JobContext) -> None:
         )
     ).all()
     materials = [
-        MaterialForPrompt(material_id, title, kind, MaterialTopics.model_validate(topics))
+        MaterialForPrompt(
+            material_id, scrub_title(title), kind, MaterialTopics.model_validate(topics)
+        )
         for material_id, topics, title, kind in rows
     ]
     existing = [

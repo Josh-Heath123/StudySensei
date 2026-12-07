@@ -9,15 +9,15 @@ import re
 from collections.abc import Sequence
 from dataclasses import dataclass
 
+from app.ai.sources import NEARLY_EMPTY_CHARS
+from app.services.past_papers.transcription import needs_transcription
+
 MAX_PART_CHARS = 1200
 STEM_CHARS = 400
-# A page whose text layer is shorter than this is transcribed (a title over a scanned image).
-NEARLY_EMPTY_CHARS = 200
 _WORD = re.compile(r"[a-z0-9]+")
 
-
-def needs_transcription(is_scanned: bool, char_count: int) -> bool:
-    return is_scanned or char_count < NEARLY_EMPTY_CHARS
+# Moved into the app (ADR 0034); re-exported for the spike's runs.
+__all__ = ["NEARLY_EMPTY_CHARS", "Anchor", "Cut", "cut_parts", "needs_transcription"]
 
 
 @dataclass(frozen=True)

@@ -7,8 +7,12 @@ Free-tier providers may use prompts (decision 0002), so:
   the query. They reach AI only through the paper pipeline (``material_pages_for_prompt``),
   which refuses a student's own script and leaves out the pages they excluded (ADR 0033);
 - only course content goes out: the material's title (through ``scrub_title``, which drops
-  student-number and email shapes) and its page text. Never the original file name (it can
-  carry a student number) or anything about the user.
+  student-number and email shapes) and its page text (through ``scrub_text``, which replaces
+  a student number or an email address it quotes). Never the original file name (it can
+  carry a student number) or anything about the user;
+- which scanned pages of a past paper may be sent as images for transcription is decided
+  here too (``transcribable_pages``, ADR 0034), and task 3 reads a paper only through
+  ``paper_pages_for_prompt``, with each page's transcription in place of its missing text.
 
 Every query is scoped by ``user_id``; another user's IDs simply return nothing.
 """
@@ -17,11 +21,12 @@ import re
 import uuid
 from collections.abc import Sequence
 from dataclasses import dataclass
+from typing import Literal
 
-from sqlalchemy import any_, not_, or_, select, tuple_
+from sqlalchemy import ColumnElement, any_, not_, or_, select, tuple_
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.models import Chunk, Material, MaterialPage, PastPaper
+from app.models import Chunk, Material, MaterialPage, PageTranscription, PastPaper
 from app.services.errors import Invalid, NotFound
 
 AI_OFF = "AI is turned off for this material."
@@ -52,6 +57,23 @@ def scrub_title(title: str) -> str:
     if scrubbed == title:
         return title
     return _SPACES.sub(" ", scrubbed).strip()
+
+
+# Inside page text: a letter then 7 or more digits as one token ("u12345678"), and an email
+# address. Bare digit runs stay: course text is full of numbers.
+_STUDENT_NUMBER = re.compile(r"\b[A-Za-z]\d{7,}\b")
+_EMAIL = re.compile(r"[\w.+-]+@[\w-]+(\.[\w-]+)+")
+
+
+def scrub_text(text: str) -> str:
+    """Page text with each student number replaced by ``[id]`` and each email address by
+    ``[email]``, for a prompt or for storage. Text without them comes back unchanged;
+    idempotent."""
+    while True:
+        cleaned = _STUDENT_NUMBER.sub("[id]", _EMAIL.sub("[email]", text))
+        if cleaned == text:
+            return text
+        text = cleaned
 
 
 # Every system prompt that carries course text says this, and the text sits inside tags
@@ -92,7 +114,12 @@ def _source_chunk(
     page_title: str | None,
 ) -> SourceChunk:
     return SourceChunk(
-        chunk_id, material_id, scrub_title(material_title), page_number, text, page_title
+        chunk_id,
+        material_id,
+        scrub_title(material_title),
+        page_number,
+        scrub_text(text),
+        page_title,
     )
 
 
@@ -231,6 +258,162 @@ async def material_pages_for_prompt(
         .order_by(MaterialPage.page_number)
     )
     return scrub_title(material.title), [
-        SourcePage(number, title, "" if scanned else text, scanned)
+        SourcePage(number, title, "" if scanned else scrub_text(text), scanned)
         for number, title, text, scanned in rows
     ]
+
+
+# --- transcription of scanned past-paper pages (ADR 0034) --------------------------------
+
+# A page with less text layer than this is transcribed (a title over a scanned image).
+NEARLY_EMPTY_CHARS = 200
+PAST_PAPER = "past_paper"
+BlockReason = Literal["ai_off", "own_script", "details_missing", "nothing_to_do"]
+
+
+def _paper_join() -> ColumnElement[bool]:
+    return (PastPaper.material_id == Material.id) & (PastPaper.user_id == Material.user_id)
+
+
+def _page_join() -> ColumnElement[bool]:
+    return (MaterialPage.material_id == Material.id) & (MaterialPage.user_id == Material.user_id)
+
+
+def _transcription_join() -> ColumnElement[bool]:
+    return (
+        (PageTranscription.material_id == MaterialPage.material_id)
+        & (PageTranscription.page_number == MaterialPage.page_number)
+        & (PageTranscription.user_id == MaterialPage.user_id)
+    )
+
+
+def _needs_transcription() -> ColumnElement[bool]:
+    return MaterialPage.is_scanned.is_(True) | (MaterialPage.char_count < NEARLY_EMPTY_CHARS)
+
+
+def _left_out() -> ColumnElement[bool]:
+    return MaterialPage.page_number == any_(PastPaper.excluded_pages)
+
+
+async def transcribable_pages(
+    session: AsyncSession, material_id: uuid.UUID, *, user_id: uuid.UUID
+) -> list[int]:
+    """The pages of a past paper that may be sent as images to be transcribed, in order.
+
+    All in one query: the material is the user's past paper with AI on, not an own script,
+    with its year and sitting set (the student has reviewed its details, where pages are
+    left out); the page needs transcription, isn't left out and has none yet. Anything else
+    is an empty list (``transcription_block`` says why).
+    """
+    rows = await session.scalars(
+        select(MaterialPage.page_number)
+        .join(Material, _page_join())
+        .join(PastPaper, _paper_join())
+        .outerjoin(PageTranscription, _transcription_join())
+        .where(
+            Material.id == material_id,
+            Material.user_id == user_id,
+            Material.kind == PAST_PAPER,
+            Material.allow_ai.is_(True),
+            PastPaper.own_submission.is_(False),
+            PastPaper.year.is_not(None),
+            PastPaper.sitting.is_not(None),
+            _needs_transcription(),
+            not_(_left_out()),
+            PageTranscription.material_id.is_(None),
+        )
+        .order_by(MaterialPage.page_number)
+    )
+    return list(rows)
+
+
+async def transcription_block(
+    session: AsyncSession, material_id: uuid.UUID, *, user_id: uuid.UUID
+) -> BlockReason | None:
+    """Why ``transcribable_pages`` is empty: the paper's own reason first (own script, AI
+    off, details missing), else ``nothing_to_do``. None when a page may go. ``NotFound``
+    unless the material is the user's past paper."""
+    row = (
+        await session.execute(
+            select(Material.allow_ai, PastPaper.own_submission, PastPaper.year, PastPaper.sitting)
+            .join(PastPaper, _paper_join())
+            .where(
+                Material.id == material_id,
+                Material.user_id == user_id,
+                Material.kind == PAST_PAPER,
+            )
+        )
+    ).first()
+    if row is None:
+        raise NotFound("Past paper")
+    allow_ai, own_submission, year, sitting = row
+    if own_submission:
+        return "own_script"
+    if not allow_ai:
+        return "ai_off"
+    if year is None or sitting is None:
+        return "details_missing"
+    if await transcribable_pages(session, material_id, user_id=user_id):
+        return None
+    return "nothing_to_do"
+
+
+async def paper_pages_for_prompt(
+    session: AsyncSession, material_id: uuid.UUID, *, user_id: uuid.UUID
+) -> tuple[str, list[SourcePage]]:
+    """A past paper's title and pages for a prompt: task 3's only way in (ADR 0034).
+
+    The same refusals and exclusions as ``material_pages_for_prompt`` (``Invalid`` for AI off
+    or an own script; left-out pages not returned at all), and ``NotFound`` unless it's the
+    user's past paper. Each page's text is its transcription when it has one, else its
+    extracted text, through ``scrub_text``; a page that needs transcription and has none
+    comes back empty with ``is_scanned`` true.
+    """
+    row = (
+        await session.execute(
+            select(Material.title, Material.allow_ai, PastPaper.own_submission)
+            .join(PastPaper, _paper_join())
+            .where(
+                Material.id == material_id,
+                Material.user_id == user_id,
+                Material.kind == PAST_PAPER,
+            )
+        )
+    ).first()
+    if row is None:
+        raise NotFound("Past paper")
+    title, allow_ai, own_submission = row
+    if own_submission:
+        raise Invalid(OWN_SUBMISSION)
+    if not allow_ai:
+        raise Invalid(AI_OFF)
+    rows = await session.execute(
+        select(
+            MaterialPage.page_number,
+            MaterialPage.title,
+            MaterialPage.text,
+            _needs_transcription(),
+            PageTranscription.text,
+        )
+        .join(Material, _page_join())
+        .join(PastPaper, _paper_join())
+        .outerjoin(PageTranscription, _transcription_join())
+        .where(
+            Material.id == material_id,
+            Material.user_id == user_id,
+            # Checked again in the query, so a flag changed meanwhile still holds.
+            Material.allow_ai.is_(True),
+            PastPaper.own_submission.is_(False),
+            not_(_left_out()),
+        )
+        .order_by(MaterialPage.page_number)
+    )
+    pages = []
+    for number, page_title, text, needs, transcription in rows:
+        if transcription is not None:
+            pages.append(SourcePage(number, page_title, scrub_text(transcription)))
+        elif needs:
+            pages.append(SourcePage(number, page_title, "", is_scanned=True))
+        else:
+            pages.append(SourcePage(number, page_title, scrub_text(text)))
+    return scrub_title(title), pages

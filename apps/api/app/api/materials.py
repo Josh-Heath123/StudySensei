@@ -35,10 +35,12 @@ from app.schemas.past_papers import (
     PastPaperUpdate,
     PrintedTotal,
     Sitting,
+    TranscriptionOut,
     Year,
 )
 from app.services import materials, past_papers
 from app.services.errors import TooLarge
+from app.services.past_papers import transcription
 from app.storage.base import Storage
 from app.storage.local import get_storage
 
@@ -115,8 +117,8 @@ async def update_material(
 ) -> Material:
     """Change the title, the kind or whether AI may process it.
 
-    Changing the kind away from past paper removes its details and past questions. Turning AI
-    on for your own script is a 422."""
+    Changing the kind away from past paper removes its details and past questions; for your
+    own script it's a 409 (untick that first). Turning AI on for your own script is a 422."""
     return await materials.update_material(session, material_id, data, user_id=user.id)
 
 
@@ -136,6 +138,24 @@ async def update_paper(
     your own script turns AI off for it; AI stays off when you unmark it.
     """
     return await past_papers.update_paper(session, material_id, data, user_id=user.id)
+
+
+@router.get("/materials/{material_id}/transcription", response_model=TranscriptionOut)
+async def get_transcription(
+    material_id: uuid.UUID, session: SessionDep, user: CurrentUser
+) -> TranscriptionOut:
+    """A past paper's scanned pages: those that may be transcribed now, those done, why none
+    may go (if so) and the job's state. 404 unless the material is yours and a past paper."""
+    return await transcription.transcription_status(session, material_id, user_id=user.id)
+
+
+@router.post("/materials/{material_id}/transcription", response_model=TranscriptionOut)
+async def start_transcription(
+    material_id: uuid.UUID, session: SessionDep, user: CurrentUser
+) -> TranscriptionOut:
+    """Send the paper's scanned pages to AI to be transcribed (ADR 0034). 409 while a
+    transcription of it is queued or running; 422 with the reason when no page may go."""
+    return await transcription.queue_transcription(session, material_id, user_id=user.id)
 
 
 @router.delete("/materials/{material_id}", status_code=status.HTTP_204_NO_CONTENT)
@@ -168,8 +188,8 @@ async def get_page(
     page_number: Annotated[int, Path(ge=1)],
     session: SessionDep,
     user: CurrentUser,
-) -> MaterialPage:
-    """One page's extracted text."""
+) -> PageOut:
+    """One page's extracted text, and its transcription by AI when it has one."""
     return await materials.get_page(session, material_id, page_number, user_id=user.id)
 
 

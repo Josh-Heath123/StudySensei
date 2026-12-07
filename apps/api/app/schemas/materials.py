@@ -75,3 +75,5 @@ class PageOut(PageSummary):
     """One page's extracted text, as stored."""
 
     text: str
+    # A scanned page's text as AI read it (ADR 0034); null when it has none.
+    transcription: str | None = None

@@ -1,11 +1,19 @@
 """Postgres keeps past papers, questions and their topics on one user, module and paper."""
 
 import pytest
-from sqlalchemy import select
+from sqlalchemy import delete, func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.models import Material, PastPaper, PastQuestion, PastQuestionTopic, Topic
+from app.models import (
+    Material,
+    MaterialPage,
+    PageTranscription,
+    PastPaper,
+    PastQuestion,
+    PastQuestionTopic,
+    Topic,
+)
 from tests.academics.conftest import Rows, make_rows
 from tests.past_papers.conftest import add_paper, question
 
@@ -165,3 +173,45 @@ async def test_deleting_a_topic_drops_its_links(session: AsyncSession, alice: Ro
         select(PastQuestionTopic).where(PastQuestionTopic.question_id == row.id)
     )
     assert list(links) == []
+
+
+def transcription(paper: Material, **values: object) -> PageTranscription:
+    fields: dict[str, object] = {
+        "material_id": paper.id,
+        "page_number": 1,
+        "user_id": paper.user_id,
+        "module_id": paper.module_id,
+        "text": "Question 1 (5)",
+    }
+    return PageTranscription(**(fields | values))
+
+
+async def test_a_transcription_stays_on_its_papers_user_and_module(
+    session: AsyncSession, alice: Rows, bob: Rows
+) -> None:
+    other = await make_rows(session, alice.user, code="COS301")
+    paper = await add_paper(session, alice.user, alice.module)
+
+    await assert_rejected(session, transcription(paper, user_id=bob.user.id))
+    await assert_rejected(session, transcription(paper, module_id=other.module.id))
+    await assert_rejected(session, transcription(paper, page_number=0))
+    session.add(transcription(paper))
+    await session.flush()
+    await assert_rejected(session, transcription(paper))  # one per page
+
+
+async def test_re_extraction_keeps_transcriptions_and_deleting_the_paper_drops_them(
+    session: AsyncSession, alice: Rows
+) -> None:
+    paper = await add_paper(session, alice.user, alice.module)
+    session.add(transcription(paper))
+    await session.commit()
+
+    # Re-extraction replaces the pages: no FK, so the paid-for text stays.
+    await session.execute(delete(MaterialPage).where(MaterialPage.material_id == paper.id))
+    await session.commit()
+    assert await session.scalar(select(func.count()).select_from(PageTranscription)) == 1
+
+    await session.execute(delete(Material).where(Material.id == paper.id))
+    await session.commit()
+    assert await session.scalar(select(func.count()).select_from(PageTranscription)) == 0

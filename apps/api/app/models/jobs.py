@@ -47,6 +47,13 @@ class Job(TimestampedBase):
             unique=True,
             postgresql_where=text("kind = 'replan' AND status = 'queued'"),
         ),
+        # At most one pending transcription per paper (ADR 0034): a second request is a 409.
+        Index(
+            "uq_jobs_one_pending_transcription",
+            text("(payload ->> 'material_id')"),
+            unique=True,
+            postgresql_where=text("kind = 'transcribe_pages' AND status IN ('queued', 'running')"),
+        ),
     )
 
     user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))

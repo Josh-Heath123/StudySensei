@@ -151,6 +151,8 @@ class Settings(BaseSettings):
     # Requests turned away before running (429, 503 "high demand") don't use that cap: they
     # cost nothing. This wider cap ends a run during a long outage instead (ADR 0008).
     topic_max_turned_away: int = 20
+    # Past papers (ADR 0034): scanned pages transcribed per run of the job, at most.
+    transcribe_max_pages: int = 40
     # The merge request's size, in estimated tokens (system prompt, JSON instruction and
     # prompt). Descriptions are added only while it fits, so Groq (8K tokens a minute on the
     # free tier) can take it when Gemini can't (ADR 0009).

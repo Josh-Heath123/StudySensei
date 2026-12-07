@@ -61,3 +61,21 @@ class PastPaperOut(BaseModel):
     own_submission: bool
     parse_status: ParseStatus
     question_count: int
+
+
+TranscriptionStatus = Literal["idle", "queued", "running", "failed"]
+TranscriptionBlock = Literal["ai_off", "own_script", "details_missing", "nothing_to_do"]
+
+
+class TranscriptionOut(BaseModel):
+    """A past paper's scanned pages and their transcription by AI (ADR 0034)."""
+
+    # Pages that may be sent now: scanned (or nearly empty), not left out, not yet done.
+    pages_needed: list[int]
+    # Pages with a transcription (left-out pages aside).
+    pages_done: list[int]
+    # Why no page may be sent, when none may; null otherwise.
+    blocked: TranscriptionBlock | None
+    status: TranscriptionStatus
+    # Why the last run stopped, in words safe to show; null unless status is failed.
+    error: str | None

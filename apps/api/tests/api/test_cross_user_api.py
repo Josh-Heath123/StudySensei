@@ -111,6 +111,9 @@ ATTEMPTS: list[tuple[str, str, dict[str, Any] | None]] = [
         "/materials/{material}/paper",
         {"year": 2017, "excluded_pages": [1], "own_submission": True},
     ),
+    # Transcription of scanned pages (ADR 0034)
+    ("GET", "/materials/{material}/transcription", None),
+    ("POST", "/materials/{material}/transcription", None),
     # Search
     ("GET", "/modules/{module}/search?q=password", None),
     # Topic maps

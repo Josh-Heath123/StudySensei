@@ -104,3 +104,27 @@ def test_0029_goes_down_and_up_and_backfills_past_papers(migrated_db: None) -> N
         assert values == [(None, None, None, [], False, "not_parsed", "past_paper", True)] * 2
     finally:
         asyncio.run(_forget_seed())
+
+
+async def _transcription_schema() -> tuple[bool, bool]:
+    connection = await _connect()
+    try:
+        table = await connection.fetchval(
+            "SELECT count(*) FROM information_schema.tables "
+            "WHERE table_name = 'page_transcriptions'"
+        )
+        index = await connection.fetchval(
+            "SELECT count(*) FROM pg_indexes WHERE indexname = 'uq_jobs_one_pending_transcription'"
+        )
+        return bool(table), bool(index)
+    finally:
+        await connection.close()
+
+
+def test_0030_goes_down_and_up(migrated_db: None) -> None:
+    command.downgrade(CONFIG, "0029")
+    try:
+        assert asyncio.run(_transcription_schema()) == (False, False)
+    finally:
+        command.upgrade(CONFIG, "head")
+    assert asyncio.run(_transcription_schema()) == (True, True)

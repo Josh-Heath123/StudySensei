@@ -5,14 +5,14 @@ import uuid
 from pathlib import Path
 from typing import Any
 
-from sqlalchemy import select
+from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.ai.client import LLMClient
 from app.ai.sources import UNTRUSTED
 from app.jobs import queue
 from app.jobs.kinds import MERGE_TOPICS
-from app.models import Topic, TopicPage, TopicProposal
+from app.models import Material, Topic, TopicPage, TopicProposal
 from app.schemas.topic_maps import MaterialTopics
 from app.services.topic_maps.prompts import (
     ExistingTopic,
@@ -256,3 +256,23 @@ def test_without_top_level_topics_there_is_no_style_line() -> None:
     (_, prompt), _ = merge_messages("COS330", [], [])
 
     assert "style of" not in prompt.text
+
+
+async def test_titles_reach_the_merge_prompt_scrubbed(
+    session: AsyncSession, module: Module, client: LLMClient, fake_llm: FakeLLM, tmp_path: Path
+) -> None:
+    await with_proposals(session, module)
+    await session.execute(
+        update(Material)
+        .where(Material.id == module.notes)
+        .values(title="u12345678 Databases a@b.co")
+    )
+    await session.commit()
+    fake_llm.reply(LITE, tree_reply())
+
+    await merge(session, module, tmp_path)
+
+    prompt = fake_llm.requests[0].body["messages"][-1]["content"]
+    assert 'Material M1: "Databases" (notes)' in prompt
+    assert "12345678" not in fake_llm.sent_text()
+    assert "a@b.co" not in fake_llm.sent_text()

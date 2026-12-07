@@ -4,6 +4,7 @@
 
 - lecture.pdf: 3 pages; page 2 holds only an image (a "scanned" page)
 - protected.pdf: lecture.pdf with a user password
+- paper.pdf: a 2-page test paper (invented); page 1 has text, page 2 only an image
 - slides.pptx: 3 slides; titles, bullets, speaker notes, and a picture-only slide
 - notes.docx: two headed sections, a table, and a long section that splits by length
 
@@ -191,6 +192,18 @@ def make_pdfs() -> None:
         )
 
 
+def make_paper() -> None:
+    paper = _pdf(
+        [
+            b"Semester test 1 (invented for tests)\nAnswer all questions. Total: 20 marks.\n"
+            b"Question 1\na) Explain what a layered architecture is and when to use one. (5)\n"
+            b"b) Give two costs of adding a layer between the interface and the data. (5)",
+            None,
+        ]
+    )
+    (HERE / "paper.pdf").write_bytes(paper)
+
+
 def make_pptx() -> None:
     deck = Presentation()
     title_and_content = deck.slide_layouts[1]
@@ -233,6 +246,7 @@ def make_docx() -> None:
 
 def main() -> None:
     make_pdfs()
+    make_paper()
     make_pptx()
     make_docx()
     for path in sorted(HERE.glob("*.*")):
