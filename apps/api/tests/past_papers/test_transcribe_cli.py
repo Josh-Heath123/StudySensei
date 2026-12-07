@@ -29,5 +29,5 @@ async def test_list_and_dry_run_print_no_titles(session: AsyncSession, alice: Ro
 
     rows = listed.getvalue().splitlines()
     assert rows[1].split("\t") == [str(paper_id), "2017", "test_1", "False", "True", "3", "2", "1"]
-    assert planned.getvalue() == "Would send 1 pages: 2\n"
+    assert planned.getvalue() == "Would send 1 page: 2\n"
     assert "SECRET" not in listed.getvalue() + planned.getvalue()
