@@ -15,6 +15,7 @@ from app.services.past_papers.parsing import (
     TopicRow,
     build_questions,
     checks,
+    known_codes,
     normalise,
     qualify,
     topic_codes,
@@ -259,3 +260,10 @@ def test_topics_are_coded_in_tree_order_chapters_then_their_subtopics() -> None:
     again, _ = topic_codes(list(reversed(rows)))
     assert again == options
     assert len({o.code for o in options}) == len(options)
+
+
+def test_known_codes_keep_order_drop_unknown_and_repeats_and_stop_at_three() -> None:
+    a, b, c, d = (uuid.uuid4() for _ in range(4))
+    by_code = {"t1": a, "t2": b, "t3": c, "t4": d}
+    assert known_codes(["t2", "t9", "T1", "t2", "t3", "t4"], by_code) == ([b, a, c], 1)
+    assert known_codes([], by_code) == ([], 0)

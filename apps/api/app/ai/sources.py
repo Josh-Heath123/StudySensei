@@ -329,6 +329,14 @@ async def _untranscribed_pages(
     return list(rows)
 
 
+async def untranscribed_pages(
+    session: AsyncSession, material_id: uuid.UUID, *, user_id: uuid.UUID
+) -> list[int]:
+    """Pages of the user's past paper that need transcription, aren't left out and have none,
+    whatever the paper's own conditions: a parse waits until there are none (ADR 0037)."""
+    return await _untranscribed_pages(session, material_id, user_id=user_id, ready=False)
+
+
 async def transcribable_pages(
     session: AsyncSession, material_id: uuid.UUID, *, user_id: uuid.UUID
 ) -> list[int]:
@@ -386,8 +394,8 @@ async def paper_pages_for_prompt(
     The same refusals and exclusions as ``material_pages_for_prompt`` (``Invalid`` for AI off
     or an own script; left-out pages not returned at all), and ``NotFound`` unless it's the
     user's past paper. Each page's text is its transcription when it has one, else its
-    extracted text, through ``redact_text`` and ``scrub_text``; a page that needs transcription and has none
-    comes back empty with ``is_scanned`` true.
+    extracted text, through ``redact_text`` and ``scrub_text``; a page that needs
+    transcription and has none comes back empty with ``is_scanned`` true.
     """
     row = (
         await session.execute(

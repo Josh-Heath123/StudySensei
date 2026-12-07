@@ -25,6 +25,7 @@ from app.jobs.kinds import (
     INDEX_MATERIAL,
     LINK_TOPICS,
     MERGE_TOPICS,
+    PARSE_PAPER,
     PUSH_REMINDER,
     REPLAN,
     TRANSCRIBE_PAGES,
@@ -36,6 +37,7 @@ from app.jobs.tasks import (
     index_material,
     link_topics,
     merge_topics,
+    parse_paper,
     push_reminder,
     replan,
     transcribe_pages,
@@ -58,6 +60,7 @@ HANDLERS: Mapping[str, Handler] = {
     PUSH_REMINDER: Handler(run=push_reminder.run),
     GENERATE_PRACTICE: Handler(run=generate_practice.run, on_failure=generate_practice.on_failure),
     TRANSCRIBE_PAGES: Handler(run=transcribe_pages.run),
+    PARSE_PAPER: Handler(run=parse_paper.run, on_failure=parse_paper.on_failure),
 }
 # How often the main loop looks for users due a nightly re-plan (decision 0021) and for
 # blocks due a push reminder (decision 0024), and prunes old reminder records.

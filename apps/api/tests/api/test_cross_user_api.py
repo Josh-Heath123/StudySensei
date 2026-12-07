@@ -114,6 +114,9 @@ ATTEMPTS: list[tuple[str, str, dict[str, Any] | None]] = [
     # Transcription of scanned pages (ADR 0034)
     ("GET", "/materials/{material}/transcription", None),
     ("POST", "/materials/{material}/transcription", None),
+    # Finding a past paper's questions (ADR 0037)
+    ("GET", "/materials/{material}/questions", None),
+    ("POST", "/materials/{material}/parse", None),
     # Search
     ("GET", "/modules/{module}/search?q=password", None),
     # Topic maps
