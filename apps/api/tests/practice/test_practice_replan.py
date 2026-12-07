@@ -123,6 +123,26 @@ async def test_a_change_that_needs_a_replan_now_still_gets_it_now(
     assert job.run_after == sooner
 
 
+async def test_a_review_never_pushes_back_a_replan_already_due(
+    session: AsyncSession, practice: Practice, user_a: User
+) -> None:
+    """A "now" re-plan folded into a queued practice one keeps its time through the next review."""
+    [first, second, *_] = await five_cards(session, practice)
+    await review_item(session, first, ReviewIn(grade=3), user_id=user_a.id, now=T0)
+    [job] = await queued_replans(session, user_a)
+    assert job.run_after == T0 + REPLAN_AFTER
+
+    due = T0 + timedelta(minutes=1)
+    await enqueue_replan(session, user_id=user_a.id, trigger="availability", run_after=due)
+    await session.commit()
+    await review_item(
+        session, second, ReviewIn(grade=3), user_id=user_a.id, now=T0 + timedelta(minutes=2)
+    )
+
+    [job] = await queued_replans(session, user_a)
+    assert (job.payload["trigger"], job.run_after) == ("practice", due)
+
+
 async def _checks() -> dict[str, str]:
     url = make_url(get_settings().database_url)
     connection = await asyncpg.connect(

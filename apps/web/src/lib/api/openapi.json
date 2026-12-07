@@ -2029,7 +2029,7 @@
           "materials"
         ],
         "summary": "Upload Material",
-        "description": "Upload one file (at most 50 MB) to the module and queue it for processing.\n\nThe same file twice in one module is a 409; a wrong type is a 415.",
+        "description": "Upload one file (at most 50 MB) to the module and queue it for processing.\n\nA past paper may carry its year, sitting, printed total and whether it's the student's own\nanswered script (which turns AI off); for any other kind those fields are a 422. The same\nfile twice in one module is a 409; a wrong type is a 415.",
         "operationId": "upload_material_modules__module_id__materials_post",
         "parameters": [
           {
@@ -2170,7 +2170,7 @@
           "materials"
         ],
         "summary": "Update Material",
-        "description": "Change the title, the kind or whether AI may process it.",
+        "description": "Change the title, the kind or whether AI may process it.\n\nChanging the kind away from past paper removes its details and past questions. Turning AI\non for your own script is a 422.",
         "operationId": "update_material_materials__material_id__patch",
         "parameters": [
           {
@@ -2239,6 +2239,102 @@
         "responses": {
           "204": {
             "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/materials/{material_id}/paper": {
+      "get": {
+        "tags": [
+          "materials"
+        ],
+        "summary": "Get Paper",
+        "description": "A past paper's details. 404 unless the material is yours and a past paper.",
+        "operationId": "get_paper_materials__material_id__paper_get",
+        "parameters": [
+          {
+            "name": "material_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Material Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PastPaperOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "patch": {
+        "tags": [
+          "materials"
+        ],
+        "summary": "Update Paper",
+        "description": "Change a past paper's year, sitting, printed total, left-out pages or own-script flag.\n\nLeft-out pages are stored sorted, each within the page count (422 otherwise). Marking it\nyour own script turns AI off for it; AI stays off when you unmark it.",
+        "operationId": "update_paper_materials__material_id__paper_patch",
+        "parameters": [
+          {
+            "name": "material_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Material Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PastPaperUpdate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PastPaperOut"
+                }
+              }
+            }
           },
           "422": {
             "description": "Validation Error",
@@ -5711,6 +5807,64 @@
             "type": "boolean",
             "title": "Allow Ai",
             "default": true
+          },
+          "year": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 2100.0,
+                "minimum": 1990.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Year"
+          },
+          "sitting": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "test_1",
+                  "test_2",
+                  "test_3",
+                  "exam",
+                  "supplementary",
+                  "other"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sitting"
+          },
+          "printed_total": {
+            "anyOf": [
+              {
+                "type": "number",
+                "exclusiveMinimum": 0.0
+              },
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Printed Total"
+          },
+          "own_submission": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Own Submission"
           }
         },
         "type": "object",
@@ -7364,6 +7518,16 @@
             "type": "boolean",
             "title": "Allow Ai"
           },
+          "paper": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PastPaperSummary"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "created_at": {
             "type": "string",
             "format": "date-time",
@@ -7396,6 +7560,7 @@
           "status",
           "error",
           "allow_ai",
+          "paper",
           "created_at",
           "updated_at",
           "retrying"
@@ -8201,6 +8366,221 @@
         ],
         "title": "PageSummary",
         "description": "A page in the list (no text): for choosing one to open."
+      },
+      "PastPaperOut": {
+        "properties": {
+          "year": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Year"
+          },
+          "sitting": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "test_1",
+                  "test_2",
+                  "test_3",
+                  "exam",
+                  "supplementary",
+                  "other"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sitting"
+          },
+          "printed_total": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Printed Total"
+          },
+          "excluded_pages": {
+            "items": {
+              "type": "integer"
+            },
+            "type": "array",
+            "title": "Excluded Pages"
+          },
+          "own_submission": {
+            "type": "boolean",
+            "title": "Own Submission"
+          },
+          "parse_status": {
+            "type": "string",
+            "enum": [
+              "not_parsed",
+              "parsing",
+              "needs_review",
+              "confirmed",
+              "failed"
+            ],
+            "title": "Parse Status"
+          },
+          "question_count": {
+            "type": "integer",
+            "title": "Question Count"
+          }
+        },
+        "type": "object",
+        "required": [
+          "year",
+          "sitting",
+          "printed_total",
+          "excluded_pages",
+          "own_submission",
+          "parse_status",
+          "question_count"
+        ],
+        "title": "PastPaperOut"
+      },
+      "PastPaperSummary": {
+        "properties": {
+          "year": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Year"
+          },
+          "sitting": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "test_1",
+                  "test_2",
+                  "test_3",
+                  "exam",
+                  "supplementary",
+                  "other"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sitting"
+          },
+          "own_submission": {
+            "type": "boolean",
+            "title": "Own Submission"
+          },
+          "excluded_page_count": {
+            "type": "integer",
+            "title": "Excluded Page Count"
+          }
+        },
+        "type": "object",
+        "required": [
+          "year",
+          "sitting",
+          "own_submission",
+          "excluded_page_count"
+        ],
+        "title": "PastPaperSummary",
+        "description": "What the materials list shows of a past paper."
+      },
+      "PastPaperUpdate": {
+        "properties": {
+          "year": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 2100.0,
+                "minimum": 1990.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Year"
+          },
+          "sitting": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "test_1",
+                  "test_2",
+                  "test_3",
+                  "exam",
+                  "supplementary",
+                  "other"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sitting"
+          },
+          "printed_total": {
+            "anyOf": [
+              {
+                "type": "number",
+                "exclusiveMinimum": 0.0
+              },
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Printed Total"
+          },
+          "excluded_pages": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "integer",
+                  "maximum": 32767.0,
+                  "minimum": 1.0
+                },
+                "type": "array",
+                "maxItems": 2000
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Excluded Pages"
+          },
+          "own_submission": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Own Submission"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "PastPaperUpdate"
       },
       "PlanBlockOut": {
         "properties": {

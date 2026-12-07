@@ -13,6 +13,7 @@ from app.services.academics.modules import create_module
 from app.services.academics.topics import create_topic
 from app.services.errors import NotFound
 from app.services.search.embedding import Embedder
+from app.services.search.search import search_module
 from app.services.tutor.prompts import context_text, estimate_tokens
 from app.services.tutor.retrieval import MAX_SOURCES, Retrieval, fit_budget, retrieve
 from tests.academics.conftest import Rows, make_rows
@@ -163,6 +164,27 @@ async def test_materials_with_ai_off_are_left_out(
 
     assert [s.material_title for s in found.sources] == ["Deck 2"]
     assert found.sources[0].label == "S1"
+
+
+async def test_a_past_paper_is_never_a_source_even_as_the_best_hit(
+    session: AsyncSession, alice: Rows, tmp_path: Path, fake_embedder: FakeEmbedder
+) -> None:
+    best_id, _ = await one_page_each(session, alice, FIREWALL[:2])
+    best = await session.get(Material, best_id)
+    assert best is not None
+    best.kind = "past_paper"
+    await session.commit()
+    await index(session, alice, tmp_path)
+
+    # It has allow_ai on and search ranks it first, but the tutor's sources don't include it.
+    searched = await search_module(
+        session, alice.module.id, QUESTION, user_id=alice.user.id, embedder=fake_embedder
+    )
+    assert searched.hits[0].material_id == best_id
+    found = await ask(session, alice, fake_embedder)
+
+    assert best_id not in {s.material_id for s in found.sources}
+    assert [s.material_title for s in found.sources] == ["Deck 2"]
 
 
 async def test_one_source_per_page_and_its_best_chunk_wins(

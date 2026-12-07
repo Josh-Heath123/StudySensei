@@ -29,7 +29,15 @@ from app.schemas.materials import (
     PageOut,
     PageSummary,
 )
-from app.services import materials
+from app.schemas.past_papers import (
+    PaperDetails,
+    PastPaperOut,
+    PastPaperUpdate,
+    PrintedTotal,
+    Sitting,
+    Year,
+)
+from app.services import materials, past_papers
 from app.services.errors import TooLarge
 from app.storage.base import Storage
 from app.storage.local import get_storage
@@ -56,10 +64,16 @@ async def upload_material(
     storage: StorageDep,
     title: Annotated[str | None, Form(max_length=200)] = None,
     allow_ai: Annotated[bool, Form()] = True,
+    year: Annotated[Year | None, Form()] = None,
+    sitting: Annotated[Sitting | None, Form()] = None,
+    printed_total: Annotated[PrintedTotal | None, Form()] = None,
+    own_submission: Annotated[bool | None, Form()] = None,
 ) -> Material:
     """Upload one file (at most 50 MB) to the module and queue it for processing.
 
-    The same file twice in one module is a 409; a wrong type is a 415.
+    A past paper may carry its year, sitting, printed total and whether it's the student's own
+    answered script (which turns AI off); for any other kind those fields are a 422. The same
+    file twice in one module is a 409; a wrong type is a 415.
     """
     limit = get_settings().max_upload_bytes
     declared = request.headers.get("content-length")
@@ -76,6 +90,9 @@ async def upload_material(
         title=title,
         allow_ai=allow_ai,
         max_bytes=limit,
+        paper=PaperDetails(
+            year=year, sitting=sitting, printed_total=printed_total, own_submission=own_submission
+        ),
     )
 
 
@@ -96,8 +113,29 @@ async def get_material(material_id: uuid.UUID, session: SessionDep, user: Curren
 async def update_material(
     material_id: uuid.UUID, data: MaterialUpdate, session: SessionDep, user: CurrentUser
 ) -> Material:
-    """Change the title, the kind or whether AI may process it."""
+    """Change the title, the kind or whether AI may process it.
+
+    Changing the kind away from past paper removes its details and past questions. Turning AI
+    on for your own script is a 422."""
     return await materials.update_material(session, material_id, data, user_id=user.id)
+
+
+@router.get("/materials/{material_id}/paper", response_model=PastPaperOut)
+async def get_paper(material_id: uuid.UUID, session: SessionDep, user: CurrentUser) -> PastPaperOut:
+    """A past paper's details. 404 unless the material is yours and a past paper."""
+    return await past_papers.get_paper(session, material_id, user_id=user.id)
+
+
+@router.patch("/materials/{material_id}/paper", response_model=PastPaperOut)
+async def update_paper(
+    material_id: uuid.UUID, data: PastPaperUpdate, session: SessionDep, user: CurrentUser
+) -> PastPaperOut:
+    """Change a past paper's year, sitting, printed total, left-out pages or own-script flag.
+
+    Left-out pages are stored sorted, each within the page count (422 otherwise). Marking it
+    your own script turns AI off for it; AI stays off when you unmark it.
+    """
+    return await past_papers.update_paper(session, material_id, data, user_id=user.id)
 
 
 @router.delete("/materials/{material_id}", status_code=status.HTTP_204_NO_CONTENT)

@@ -7,6 +7,7 @@ from typing import Literal
 from pydantic import BaseModel, ConfigDict, computed_field
 
 from app.schemas.academics import Name, _Update
+from app.schemas.past_papers import PastPaperSummary
 
 MaterialKind = Literal[
     "slides",
@@ -47,6 +48,8 @@ class MaterialOut(BaseModel):
     # Why processing failed, in words safe to show the student.
     error: str | None
     allow_ai: bool
+    # A past paper's details (year, sitting…); null for every other kind.
+    paper: PastPaperSummary | None
     created_at: datetime
     updated_at: datetime
 

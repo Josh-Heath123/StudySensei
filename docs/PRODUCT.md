@@ -21,6 +21,11 @@ reflects them. Camera and voice support the study session. They are not the prod
 2. **Building module knowledge:**
    - upload slides, notes, tutorials and past papers, and watch their processing status
    - review the proposed topic map (confirm, rename, merge, delete)
+   - a past paper carries its year and sitting ("Test 1 · 2017"); its Paper details also hold the printed total and
+     the pages to leave out (any page with someone's answers, marks or name), which are never sent to AI or parsed
+   - "This is my own answered script" turns AI off for that paper for good (until the student turns it back on); own
+     scripts are never sent to AI or parsed. Past papers, tests and assignments are never the tutor's or practice's
+     sources
    - once past papers are processed, the module shows its assessment profile
 3. **Today:** the next study block and _why it was chosen_ (for example, "Thermodynamics: entropy. Exam in 12 days. Seen in 4 of 5
    past papers. Last practice score 62 %."), plus reviews due and upcoming deadlines.

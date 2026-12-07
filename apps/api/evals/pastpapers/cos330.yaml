@@ -1,6 +1,7 @@
 # COS330 past-paper answer key for spike S2 (ADR 0032) and, later, evals/pastpapers.
 #
-# STATUS: draft: to be confirmed by the reviewer (spot-check against the papers on the owner's disk).
+# STATUS: confirmed by the reviewer on 7 Dec 2026: all 103 parts (numbers, marks, pages) and the 3 printed totals checked against the papers.
+# ST1 2014, 2017 and 2018 print model answers after each question (memos).
 #
 # Metadata only: no question text. Built by reading every page of the 8 ST1 papers in the app.
 # - number: as printed, e.g. "1a", "1a.ii", "1.1(a)". Metrics compare it normalised (spikes/s2_pastpapers/metrics.py).

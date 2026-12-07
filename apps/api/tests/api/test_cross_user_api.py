@@ -22,6 +22,7 @@ from app.models import (
     Conversation,
     Material,
     Message,
+    PastPaper,
     PlanBlock,
     PlanVersion,
     TopicReview,
@@ -103,6 +104,13 @@ ATTEMPTS: list[tuple[str, str, dict[str, Any] | None]] = [
     ("POST", "/materials/{material}/retry", None),
     ("GET", "/materials/{material}/pages", None),
     ("GET", "/materials/{material}/pages/1", None),
+    # Past papers (ADR 0033): both materials are past papers
+    ("GET", "/materials/{material}/paper", None),
+    (
+        "PATCH",
+        "/materials/{material}/paper",
+        {"year": 2017, "excluded_pages": [1], "own_submission": True},
+    ),
     # Search
     ("GET", "/modules/{module}/search?q=password", None),
     # Topic maps
@@ -171,13 +179,13 @@ ATTEMPTS: list[tuple[str, str, dict[str, Any] | None]] = [
 
 @pytest.fixture
 async def materials(session: AsyncSession, alice: Rows, bob: Rows) -> dict[str, Material]:
-    """One failed (so retryable) material each, straight into the database."""
+    """One failed (so retryable) past paper each, straight into the database."""
     made = {}
     for name, rows in (("alice", alice), ("bob", bob)):
         material = Material(
             user_id=rows.user.id,
             module_id=rows.module.id,
-            kind="slides",
+            kind="past_paper",
             title="Week 1",
             original_filename="week1.pdf",
             content_type="application/pdf",
@@ -188,6 +196,10 @@ async def materials(session: AsyncSession, alice: Rows, bob: Rows) -> dict[str, 
             allow_ai=False,
         )
         session.add(material)
+        await session.flush()
+        session.add(
+            PastPaper(material_id=material.id, user_id=rows.user.id, module_id=rows.module.id)
+        )
         made[name] = material
     await session.commit()
     return made

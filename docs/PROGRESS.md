@@ -2,6 +2,20 @@
 
 Newest first. 3–5 lines per session: what was done, what was decided, what's next.
 
+## 2026-12-07: Phase 6, task 1 (past-paper details and past-question tables)
+
+- **From #53's review:** past papers, tests and assignments are never tutor or practice sources (`ASSESSMENT_KINDS`,
+  filtered in the query); `scrub_title` drops student-number and email shapes from titles in prompts and from default
+  titles (Hypothesis properties); a practice review never pushes back a re-plan already due (`debounce_from`); the
+  COS330 key is confirmed; the PARTS_RULES example is invented.
+- **Data (ADR 0033, migration 0029):** `past_papers` 1:1 with a past-paper material (year, sitting enum, printed total,
+  `excluded_pages` array, own script, parse status; backfilled), `past_questions` and `past_question_topics` with
+  composite FKs; down and up tested. `material_pages_for_prompt` refuses own scripts and leaves out excluded pages.
+- **API and UI:** upload takes year, sitting, total and own script (past paper only); `GET/PATCH /materials/{id}/paper`;
+  the list shows "Test 1 · 2017" or "Add year and sitting"; Paper details (pages to leave out, with View) and Change
+  kind (confirms when questions would go) from the row's menu; vitest and one e2e.
+- **Next:** task 2, opt-in transcription of scanned pages.
+
 ## 2026-11-26: Spike S2 (past-paper parsing accuracy)
 
 - **From #52's review:** a practice review now pushes a queued `practice` re-plan to 15 minutes after itself
