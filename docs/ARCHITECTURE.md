@@ -342,9 +342,9 @@ Decision 0002. Everything goes through `app/ai/`; nothing else talks to a provid
     paper pipeline), which refuses an own script and leaves out a paper's excluded pages, both in its query (ADR 0033).
   - Titles pass through `scrub_title` (no runs of 7+ digits with an optional letter, nothing with an "@") on the way
     into a prompt (`merge_topics` too); the default title from a file name is scrubbed at upload.
-  - Page text passes through `scrub_text` (a letter then 7+ digits becomes `[id]`, an email address `[email]`; bare
-    numbers stay) in every text `sources.py` returns: `SourceChunk.text`, `SourcePage.text` and
-    `paper_pages_for_prompt` (ADR 0034).
+  - Page text passes through `scrub_text` (a UP student number, `u` or `U` and exactly 8 digits with no letter or
+    digit beside it, becomes `[id]`, an email address `[email]`; bare numbers and hex stay, ADR 0035) in every text
+    `sources.py` returns: `SourceChunk.text`, `SourcePage.text` and `paper_pages_for_prompt` (ADR 0034).
   - Scanned past-paper pages go out as images only for pages `transcribable_pages` allows, decided in its query (the
     user's past paper, AI on, not an own script, year and sitting set; the page scanned or under 200 characters, not
     left out, not done), and re-checked before and after each call. Task 3 reads a paper only through

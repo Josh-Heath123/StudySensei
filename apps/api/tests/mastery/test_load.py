@@ -313,6 +313,8 @@ async def test_a_module_with_60_topics_and_600_items_computes_in_under_200_ms(
 
     at = T0 + timedelta(days=8)
     await module_mastery(session, module_id, user_id=uid, at=at)  # warm up
+    # Best of 3: CI runs on shared runners, where one run can stall on a neighbour's load; the
+    # fastest run is the code's own speed. The 200 ms target stays.
     timings = []
     for _ in range(3):
         started = time.perf_counter()

@@ -185,6 +185,8 @@ def test_2_modules_30_topics_30_days_plans_in_under_200_ms() -> None:
         topics,
         {},
     )
+    # Best of 3: CI runs on shared runners, where one run can stall on a neighbour's load; the
+    # fastest run is the code's own speed. The 200 ms target stays.
     timings = []
     for _ in range(3):
         started = clock.perf_counter()
