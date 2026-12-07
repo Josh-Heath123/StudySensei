@@ -295,6 +295,37 @@ def _left_out() -> ColumnElement[bool]:
     return MaterialPage.page_number == any_(PastPaper.excluded_pages)
 
 
+async def _untranscribed_pages(
+    session: AsyncSession, material_id: uuid.UUID, *, user_id: uuid.UUID, ready: bool
+) -> list[int]:
+    """Pages of the user's past paper that need transcription, aren't left out and have none.
+    ``ready`` adds the paper's own conditions (AI on, not an own script, year and sitting)."""
+    conditions = [
+        Material.id == material_id,
+        Material.user_id == user_id,
+        Material.kind == PAST_PAPER,
+        _needs_transcription(),
+        not_(_left_out()),
+        PageTranscription.material_id.is_(None),
+    ]
+    if ready:
+        conditions += [
+            Material.allow_ai.is_(True),
+            PastPaper.own_submission.is_(False),
+            PastPaper.year.is_not(None),
+            PastPaper.sitting.is_not(None),
+        ]
+    rows = await session.scalars(
+        select(MaterialPage.page_number)
+        .join(Material, _page_join())
+        .join(PastPaper, _paper_join())
+        .outerjoin(PageTranscription, _transcription_join())
+        .where(*conditions)
+        .order_by(MaterialPage.page_number)
+    )
+    return list(rows)
+
+
 async def transcribable_pages(
     session: AsyncSession, material_id: uuid.UUID, *, user_id: uuid.UUID
 ) -> list[int]:
@@ -305,34 +336,16 @@ async def transcribable_pages(
     left out); the page needs transcription, isn't left out and has none yet. Anything else
     is an empty list (``transcription_block`` says why).
     """
-    rows = await session.scalars(
-        select(MaterialPage.page_number)
-        .join(Material, _page_join())
-        .join(PastPaper, _paper_join())
-        .outerjoin(PageTranscription, _transcription_join())
-        .where(
-            Material.id == material_id,
-            Material.user_id == user_id,
-            Material.kind == PAST_PAPER,
-            Material.allow_ai.is_(True),
-            PastPaper.own_submission.is_(False),
-            PastPaper.year.is_not(None),
-            PastPaper.sitting.is_not(None),
-            _needs_transcription(),
-            not_(_left_out()),
-            PageTranscription.material_id.is_(None),
-        )
-        .order_by(MaterialPage.page_number)
-    )
-    return list(rows)
+    return await _untranscribed_pages(session, material_id, user_id=user_id, ready=True)
 
 
 async def transcription_block(
     session: AsyncSession, material_id: uuid.UUID, *, user_id: uuid.UUID
 ) -> BlockReason | None:
-    """Why ``transcribable_pages`` is empty: the paper's own reason first (own script, AI
-    off, details missing), else ``nothing_to_do``. None when a page may go. ``NotFound``
-    unless the material is the user's past paper."""
+    """Why ``transcribable_pages`` is empty, or None when a page may go. ``nothing_to_do``
+    when no page is waiting (none scanned, all left out or done), whatever the paper's
+    state; otherwise the paper's reason: own script, AI off, then details missing.
+    ``NotFound`` unless the material is the user's past paper."""
     row = (
         await session.execute(
             select(Material.allow_ai, PastPaper.own_submission, PastPaper.year, PastPaper.sitting)
@@ -346,6 +359,8 @@ async def transcription_block(
     ).first()
     if row is None:
         raise NotFound("Past paper")
+    if not await _untranscribed_pages(session, material_id, user_id=user_id, ready=False):
+        return "nothing_to_do"
     allow_ai, own_submission, year, sitting = row
     if own_submission:
         return "own_script"
@@ -353,9 +368,7 @@ async def transcription_block(
         return "ai_off"
     if year is None or sitting is None:
         return "details_missing"
-    if await transcribable_pages(session, material_id, user_id=user_id):
-        return None
-    return "nothing_to_do"
+    return None
 
 
 async def paper_pages_for_prompt(

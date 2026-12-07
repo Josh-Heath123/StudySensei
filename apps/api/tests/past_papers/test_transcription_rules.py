@@ -59,6 +59,16 @@ async def test_nothing_goes_until_year_and_sitting_are_set(
         )
 
 
+async def test_a_paper_with_nothing_to_transcribe_is_never_blocked_for_its_details(
+    session: AsyncSession, alice: Rows
+) -> None:
+    paper = await add_paper(session, alice.user, alice.module, texts=[LONG, LONG])
+    assert await transcription_block(session, paper.id, user_id=alice.user.id) == "nothing_to_do"
+    scanned = await scanned_paper(session, alice)
+    await set_paper(session, scanned, excluded_pages=[2, 3])
+    assert await transcription_block(session, scanned.id, user_id=alice.user.id) == "nothing_to_do"
+
+
 async def test_left_out_pages_are_never_transcribable(session: AsyncSession, alice: Rows) -> None:
     paper = await scanned_paper(session, alice)
     await reviewed(session, paper, excluded_pages=[3])
