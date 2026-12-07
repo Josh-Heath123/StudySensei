@@ -2,6 +2,26 @@
 
 Newest first. 3–5 lines per session: what was done, what was decided, what's next.
 
+## 2026-12-07: Phase 6, task 3a (finding and classifying questions)
+
+- **From #56's review:** `redact_text` catches "Prof AB SMITH" / "Dr C. JONES" and numbered or bulleted name lists
+  under a staff label (stopping at the first line that isn't one; "DR SITE" and "MS WORD" stay);
+  `paper_pages_for_prompt` redacts and scrubs extracted text too, not only transcriptions; Groq's JSON 400 moves on
+  to the next model like a 413 (ADR 0036, amends 0008).
+- **Pipeline (ADR 0037, migration 0031):** prompts and schemas moved from S2 into the app (the spike imports them);
+  `parse_paper` runs A on `long`, B page by page on `smart` only when A gives no valid reply, `build_questions`
+  (qualified numbers, inferred parents, repeats onto the job), C1 on `long`; one-transaction save of drafts,
+  replacing AI drafts only, never after confirmation. Six checks computed on read. `GET /materials/{id}/questions`,
+  `POST /materials/{id}/parse`, CLI `app.past_papers.parse`; Paper details' Questions section (read-only).
+- **COS330 run:** `--list` as expected (2012, 2014, 2016, 2017, 2018 usable; 2020 and 2025 AI off, 2023 own script).
+  Dry runs: 2 + 5 + 9 + 6 + 6 pages, 39,034 characters. All five parsed, no B: 14 calls ran (segmentation 10, incl. 3
+  `invalid_json` and 1 timeout; classification 5), 4 turned away (overloaded).
+- **New eval `evals.pastpapers`:** segmentation 98/103 exact (95.1 %, target 90), 5 missing and 7 extra (2012 Q3's
+  parts, 2016 8c, 2017 1.1–1.2); totals 2 of 3 printed right. Chapter agreement 86.4 % over all 103 parts (target
+  80; 90.8 % of the 98 answered), subtopic 74.8 %, type 69.9 %; strong parts 87.6 %. Checks: marks_total 3,
+  page_without_parts 2, anchor_not_found 1. Numbers in `evals/results/pastpapers-cos330.json`.
+- **Next:** 3b, the correction screen (edit, split, merge, renumber, add, confirm); then the profile (task 4).
+
 ## 2026-12-07: Phase 6, task 2 follow-up (the review of #55 and the COS330 transcription run)
 
 - **From #55's review:** `scrub_text` now matches UP's student-number format, `u` or `U` and exactly 8 digits with no
