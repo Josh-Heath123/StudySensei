@@ -8,6 +8,7 @@ Newest first. 3–5 lines per session: what was done, what was decided, what's n
   letter or digit beside it, so `x_u12345678.pdf` is caught and hex in slides isn't (ADR 0035, amends 0034; examples
   and Hypothesis properties with a u-number beside `_ . ( ) - /` or a space). The two 200 ms performance tests
   already took the best of 3 runs; they now say why (shared CI runners). #55's flake was a best of 3 at 212 ms.
+  Also a flaky reminders test: it picked the newest job by `created_at`, which a test transaction shares; now by id.
 - **The real-data run:** `--list` matched (8 papers, all `test_1` with a year; 13 left out on the 22-page paper; one
   own script; three with AI off). Dry runs: 17 pages (2 + 9 + 6), none from pages 10–22. Transcribed all 17 in one
   pass each: 17 calls, all `gemini/gemini-3.5-flash-lite`, 0 turned away.
