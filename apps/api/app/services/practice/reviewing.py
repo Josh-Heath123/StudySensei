@@ -128,7 +128,11 @@ async def review_item(
         .on_conflict_do_update(index_elements=["item_id"], set_=values)
     )
     await enqueue_replan(
-        session, user_id=user_id, trigger="practice", run_after=now + REPLAN_AFTER, debounce=True
+        session,
+        user_id=user_id,
+        trigger="practice",
+        run_after=now + REPLAN_AFTER,
+        debounce_from=now,
     )
     await session.commit()
     await session.refresh(review)

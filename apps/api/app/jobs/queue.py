@@ -5,7 +5,8 @@
 - ``enqueue_replan`` does the same for a re-plan, but coalesces: at most one is queued per
   user (a partial unique index), the first trigger is kept (decision 0021) and so is the
   earliest time (ADR 0031), except that a practice review pushes a queued practice re-plan
-  back (``debounce``), so a sitting re-plans once, after its last review.
+  back (``debounce_from``), so a sitting re-plans once, after its last review. A re-plan
+  already due by the review's moment is never pushed back.
 - ``claim_next`` takes the next due job with ``FOR UPDATE SKIP LOCKED``, so
   workers never take the same job, and puts back jobs whose worker died.
 - ``fail`` schedules a retry with exponential backoff, or gives up.
@@ -65,7 +66,7 @@ async def enqueue_replan(
     trigger: str,
     detail: dict[str, Any] | None = None,
     run_after: datetime | None = None,
-    debounce: bool = False,
+    debounce_from: datetime | None = None,
 ) -> None:
     """Queue a re-plan for the user in the caller's transaction, to run at ``run_after``
     (default now), unless one is already queued: then this one is folded into it, and the
@@ -74,10 +75,12 @@ async def enqueue_replan(
     a change that needs one now still gets it now. A re-plan that's running doesn't count: a
     change during it queues the next one.
 
-    With ``debounce``, a queued re-plan with this same trigger moves to ``run_after`` instead,
-    even if that's later: each practice review pushes the sitting's re-plan to 15 minutes after
-    it, so a sitting longer than 15 minutes still re-plans once. A queued re-plan with another
-    trigger keeps the earlier time."""
+    With ``debounce_from`` (the reviewing moment), a queued re-plan with this same trigger that
+    isn't due yet at that moment moves to ``run_after`` instead, even if that's later: each
+    practice review pushes the sitting's re-plan to 15 minutes after it, so a sitting longer
+    than 15 minutes still re-plans once. A queued re-plan with another trigger keeps the earlier
+    time, and so does one already due by ``debounce_from`` (a "now" re-plan folded into a
+    practice one keeps its trigger, and must not wait for the sitting to end)."""
     statement = insert(Job).values(
         id=uuid.uuid4(),
         user_id=user_id,
@@ -89,10 +92,13 @@ async def enqueue_replan(
     earliest = func.least(Job.run_after, statement.excluded.run_after)
     new_time = (
         case(
-            (Job.payload["trigger"].astext == trigger, statement.excluded.run_after),
+            (
+                (Job.payload["trigger"].astext == trigger) & (Job.run_after > debounce_from),
+                statement.excluded.run_after,
+            ),
             else_=earliest,
         )
-        if debounce
+        if debounce_from is not None
         else earliest
     )
     await session.execute(
