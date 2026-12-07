@@ -163,6 +163,9 @@ async def test_a_paper_is_segmented_classified_and_saved_as_drafts(
     assert row.parse_status == "needs_review"
     assert row.parse_model == f"gemini/{LONG_ROUTE}; gemini/{LONG_ROUTE}"
     assert (row.ai_total, row.printed_total, row.parse_error) == (12, None, None)
+    job = await session.scalar(select(Job).where(Job.kind == PARSE_PAPER))
+    assert job is not None
+    assert (job.payload["repeats"], job.payload["unknown_codes"]) == ([], 1)
 
     segment_request, classify_request = fake_llm.requests
     for request in (segment_request, classify_request):

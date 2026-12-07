@@ -212,8 +212,10 @@ async def _save(
     *,
     model: str,
     ai_total: float | None,
+    unknown_codes: int,
 ) -> None:
-    """Replace the paper's draft AI questions in one transaction."""
+    """Replace the paper's draft AI questions in one transaction. The repeats dropped and the
+    unknown topic codes go on the job (numbers and counts only)."""
     session, user_id = ctx.session, ctx.job.user_id
     await session.execute(
         delete(PastQuestion).where(
@@ -275,7 +277,10 @@ async def _save(
     await session.execute(
         update(Job)
         .where(Job.id == ctx.job.id)
-        .values(payload=dict(ctx.job.payload) | {"repeats": built.repeats})
+        .values(
+            payload=dict(ctx.job.payload)
+            | {"repeats": built.repeats, "unknown_codes": unknown_codes}
+        )
     )
     await session.commit()
 
@@ -320,7 +325,7 @@ async def run(ctx: JobContext) -> None:
     built = build_questions(segmentation)
     if not built.questions:
         raise JobError(NOTHING, retry=False)
-    classified, cls_model, _ = await parse.classify(built, by_code, options)
+    classified, cls_model, unknown = await parse.classify(built, by_code, options)
 
     # Checked again before saving: nothing is saved for a paper that no longer qualifies.
     await parse.pages()
@@ -336,6 +341,7 @@ async def run(ctx: JobContext) -> None:
         classified,
         model=f"{seg_model}; {cls_model or 'none'}",
         ai_total=segmentation.total_marks,
+        unknown_codes=unknown,
     )
 
 
