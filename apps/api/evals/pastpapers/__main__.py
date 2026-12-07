@@ -240,7 +240,7 @@ async def run(name: str) -> int:
     }
     RESULTS.mkdir(parents=True, exist_ok=True)
     path = RESULTS / f"pastpapers-{name}.json"
-    path.write_text(json.dumps(summary, indent=2) + "\n", encoding="utf-8")
+    path.write_bytes((json.dumps(summary, indent=2) + "\n").encode())
     for label, row in per_paper.items():
         s, c = row["segmentation"], row["classification"]
         print(
