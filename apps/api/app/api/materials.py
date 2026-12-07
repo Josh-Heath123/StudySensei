@@ -34,13 +34,14 @@ from app.schemas.past_papers import (
     PastPaperOut,
     PastPaperUpdate,
     PrintedTotal,
+    QuestionsOut,
     Sitting,
     TranscriptionOut,
     Year,
 )
 from app.services import materials, past_papers
 from app.services.errors import TooLarge
-from app.services.past_papers import transcription
+from app.services.past_papers import questions, transcription
 from app.storage.base import Storage
 from app.storage.local import get_storage
 
@@ -156,6 +157,25 @@ async def start_transcription(
     """Send the paper's scanned pages to AI to be transcribed (ADR 0034). 409 while a
     transcription of it is queued or running; 422 with the reason when no page may go."""
     return await transcription.queue_transcription(session, material_id, user_id=user.id)
+
+
+@router.get("/materials/{material_id}/questions", response_model=QuestionsOut)
+async def get_questions(
+    material_id: uuid.UUID, session: SessionDep, user: CurrentUser
+) -> QuestionsOut:
+    """A past paper's questions as AI found them, in order (without their anchors), the
+    parse's state and the checks to look at (ADR 0037). 404 unless the material is yours and
+    a past paper."""
+    return await questions.questions_view(session, material_id, user_id=user.id)
+
+
+@router.post("/materials/{material_id}/parse", response_model=QuestionsOut)
+async def start_parse(
+    material_id: uuid.UUID, session: SessionDep, user: CurrentUser
+) -> QuestionsOut:
+    """Send the paper's text to AI to find and classify its questions (ADR 0037). 409 while a
+    parse of it is queued or running; 422 with the reason when it can't be parsed now."""
+    return await questions.queue_parse(session, material_id, user_id=user.id)
 
 
 @router.delete("/materials/{material_id}", status_code=status.HTTP_204_NO_CONTENT)

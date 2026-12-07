@@ -4,7 +4,7 @@ import userEvent from "@testing-library/user-event";
 import { json, mockApi } from "@/test/mockApi";
 import { renderApp } from "@/test/render";
 
-import { aModule, aTopicMap } from "../fixtures";
+import { aModule, aTopicMap, someQuestions } from "../fixtures";
 import type { Material, PastPaper } from "./api";
 
 function aMaterial(overrides: Partial<Material> = {}): Material {
@@ -60,6 +60,7 @@ function serve(list: Material[], routes: Parameters<typeof mockApi>[0] = {}) {
     "GET /modules/:id/materials": () => list,
     "GET /modules/:id/topic-map": () => aTopicMap(),
     "GET /modules/:id/topic-map/materials": () => [],
+    "GET /materials/:id/questions": () => someQuestions(),
     "GET /materials/:id/transcription": () => ({
       pages_needed: [],
       pages_done: [],

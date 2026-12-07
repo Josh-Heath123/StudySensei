@@ -20,7 +20,7 @@ from pathlib import Path
 from PIL import Image as PILImage
 from PIL import ImageDraw
 
-from app.services.past_papers.transcription import redact_text
+from app.ai.redaction import redact_text
 from spikes.s2_pastpapers.key import Box
 
 # Moved into the app (ADR 0034); re-exported for the spike's runs.

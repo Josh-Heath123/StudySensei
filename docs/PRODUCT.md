@@ -31,6 +31,14 @@ reflects them. Camera and voice support the study session. They are not the prod
      thumbnail of each, and is told they go as images to Google Gemini (or Groq) on free tiers that may keep them.
      Progress shows as "Transcribing: 3 of 9 pages"; a failed run continues where it stopped, and each page's text
      shows under its image, labelled "Transcribed by AI". An own script can't change kind until it's unticked
+   - "Find questions" in Paper details sends the paper's text (left-out pages excluded) to Google Gemini, or Groq if
+     Gemini is busy, on their free tiers, and is offered only once its year and sitting are set and its scanned
+     pages are transcribed; otherwise the reason shows in its place. The questions found are listed with their
+     number, marks, page, type and first topic (parts indented under their question), whether the marks add up to
+     the printed total (or the total read off the paper), and short warnings for gaps, repeats, a total that's off,
+     pages where no question starts and parts with no topic. They're drafts: they count only once the student has
+     checked and corrected them (next). Finding them again replaces the AI's drafts, never the student's own
+     questions, and isn't offered once they're confirmed
    - once past papers are processed, the module shows its assessment profile
 3. **Today:** the next study block and _why it was chosen_ (for example, "Thermodynamics: entropy. Exam in 12 days. Seen in 4 of 5
    past papers. Last practice score 62 %."), plus reviews due and upcoming deadlines.

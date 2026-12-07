@@ -1,0 +1,273 @@
+{
+  "eval": "pastpapers-cos330",
+  "date": "2026-12-07",
+  "targets": {
+    "exact_pct": 90.0,
+    "chapter_pct": 80.0
+  },
+  "s2": {
+    "exact_pct": 98.1,
+    "chapter_pct_answered": 88.1
+  },
+  "papers": {
+    "ST1 2012": {
+      "segmentation": {
+        "parts": 11,
+        "stored_leaves": 15,
+        "exact": 10,
+        "exact_pct": 90.9,
+        "marks_wrong": 0,
+        "missing": 1,
+        "extra": 5,
+        "page_right": 10,
+        "total_right": true,
+        "mismatches": [
+          "3: missing",
+          "3.a: extra",
+          "3.b: extra",
+          "3.c: extra",
+          "3.d: extra",
+          "3.e: extra"
+        ]
+      },
+      "classification": {
+        "parts": 11,
+        "answered": 10,
+        "chapter_agree": 10,
+        "chapter_pct": 90.9,
+        "subtopic_agree": 6,
+        "subtopic_pct": 54.5,
+        "type_agree": 8,
+        "type_pct": 72.7,
+        "chapter_pct_answered": 100.0,
+        "subtopic_pct_answered": 60.0,
+        "type_pct_answered": 80.0,
+        "strong_parts": 8,
+        "strong_answered": 7,
+        "strong_chapter_pct": 87.5,
+        "strong_subtopic_pct": 50.0,
+        "strong_chapter_pct_answered": 100.0
+      },
+      "checks": {},
+      "calls": 2,
+      "segmentation_b": false
+    },
+    "ST1 2014": {
+      "segmentation": {
+        "parts": 21,
+        "stored_leaves": 21,
+        "exact": 21,
+        "exact_pct": 100.0,
+        "marks_wrong": 0,
+        "missing": 0,
+        "extra": 0,
+        "page_right": 21,
+        "total_right": null,
+        "mismatches": []
+      },
+      "classification": {
+        "parts": 21,
+        "answered": 21,
+        "chapter_agree": 20,
+        "chapter_pct": 95.2,
+        "subtopic_agree": 20,
+        "subtopic_pct": 95.2,
+        "type_agree": 8,
+        "type_pct": 38.1,
+        "chapter_pct_answered": 95.2,
+        "subtopic_pct_answered": 95.2,
+        "type_pct_answered": 38.1,
+        "strong_parts": 18,
+        "strong_answered": 18,
+        "strong_chapter_pct": 100.0,
+        "strong_subtopic_pct": 94.4,
+        "strong_chapter_pct_answered": 100.0
+      },
+      "checks": {},
+      "calls": 3,
+      "turned_away": 1,
+      "segmentation_b": false
+    },
+    "ST1 2016": {
+      "segmentation": {
+        "parts": 33,
+        "stored_leaves": 32,
+        "exact": 32,
+        "exact_pct": 97.0,
+        "marks_wrong": 0,
+        "missing": 1,
+        "extra": 0,
+        "page_right": 32,
+        "total_right": false,
+        "mismatches": [
+          "8c: missing"
+        ]
+      },
+      "classification": {
+        "parts": 33,
+        "answered": 32,
+        "chapter_agree": 29,
+        "chapter_pct": 87.9,
+        "subtopic_agree": 25,
+        "subtopic_pct": 75.8,
+        "type_agree": 29,
+        "type_pct": 87.9,
+        "chapter_pct_answered": 90.6,
+        "subtopic_pct_answered": 78.1,
+        "type_pct_answered": 90.6,
+        "strong_parts": 30,
+        "strong_answered": 29,
+        "strong_chapter_pct": 86.7,
+        "strong_subtopic_pct": 80.0,
+        "strong_chapter_pct_answered": 89.7
+      },
+      "checks": {
+        "marks_total": 1,
+        "page_without_parts": 1
+      },
+      "calls": 3,
+      "turned_away": 2,
+      "segmentation_b": false
+    },
+    "ST1 2017": {
+      "segmentation": {
+        "parts": 23,
+        "stored_leaves": 22,
+        "exact": 20,
+        "exact_pct": 87.0,
+        "marks_wrong": 0,
+        "missing": 3,
+        "extra": 2,
+        "page_right": 19,
+        "total_right": true,
+        "mismatches": [
+          "1.1(a): missing",
+          "1.1(b): missing",
+          "1.2: missing",
+          "1.a: extra",
+          "1.b: extra"
+        ]
+      },
+      "classification": {
+        "parts": 23,
+        "answered": 20,
+        "chapter_agree": 17,
+        "chapter_pct": 73.9,
+        "subtopic_agree": 15,
+        "subtopic_pct": 65.2,
+        "type_agree": 15,
+        "type_pct": 65.2,
+        "chapter_pct_answered": 85.0,
+        "subtopic_pct_answered": 75.0,
+        "type_pct_answered": 75.0,
+        "strong_parts": 18,
+        "strong_answered": 15,
+        "strong_chapter_pct": 77.8,
+        "strong_subtopic_pct": 72.2,
+        "strong_chapter_pct_answered": 93.3
+      },
+      "checks": {
+        "anchor_not_found": 1,
+        "marks_total": 1,
+        "page_without_parts": 1
+      },
+      "calls": 3,
+      "segmentation_b": false
+    },
+    "ST1 2018": {
+      "segmentation": {
+        "parts": 15,
+        "stored_leaves": 15,
+        "exact": 15,
+        "exact_pct": 100.0,
+        "marks_wrong": 0,
+        "missing": 0,
+        "extra": 0,
+        "page_right": 15,
+        "total_right": null,
+        "mismatches": []
+      },
+      "classification": {
+        "parts": 15,
+        "answered": 15,
+        "chapter_agree": 13,
+        "chapter_pct": 86.7,
+        "subtopic_agree": 11,
+        "subtopic_pct": 73.3,
+        "type_agree": 12,
+        "type_pct": 80.0,
+        "chapter_pct_answered": 86.7,
+        "subtopic_pct_answered": 73.3,
+        "type_pct_answered": 80.0,
+        "strong_parts": 15,
+        "strong_answered": 15,
+        "strong_chapter_pct": 86.7,
+        "strong_subtopic_pct": 73.3,
+        "strong_chapter_pct_answered": 86.7
+      },
+      "checks": {
+        "marks_total": 1
+      },
+      "calls": 3,
+      "turned_away": 1,
+      "segmentation_b": false
+    }
+  },
+  "overall": {
+    "segmentation": {
+      "parts": 103,
+      "exact": 98,
+      "exact_pct": 95.1,
+      "missing": 5,
+      "extra": 7,
+      "totals_right": 2,
+      "totals_printed": 3
+    },
+    "classification": {
+      "parts": 103,
+      "answered": 98,
+      "chapter_agree": 89,
+      "chapter_pct": 86.4,
+      "subtopic_agree": 77,
+      "subtopic_pct": 74.8,
+      "type_agree": 72,
+      "type_pct": 69.9,
+      "chapter_pct_answered": 90.8,
+      "subtopic_pct_answered": 78.6,
+      "type_pct_answered": 73.5,
+      "strong_parts": 89,
+      "strong_answered": 84,
+      "strong_chapter_pct": 87.6,
+      "strong_subtopic_pct": 77.5,
+      "strong_chapter_pct_answered": 92.9
+    },
+    "checks": {
+      "anchor_not_found": 1,
+      "marks_total": 3,
+      "page_without_parts": 2
+    },
+    "segmentation_b_papers": 0
+  },
+  "models": {
+    "past_paper_classify": {
+      "gemini/gemini-3.5-flash-lite": {
+        "ok": 5
+      }
+    },
+    "past_paper_segment": {
+      "gemini/gemini-3.5-flash-lite": {
+        "invalid_json": 3,
+        "ok": 4,
+        "overloaded": 4
+      },
+      "gemini/gemini-3.8-flash": {
+        "timeout": 1
+      },
+      "groq/openai/gpt-oss-120b": {
+        "ok": 1
+      }
+    }
+  },
+  "calls": 14,
+  "turned_away": 4
+}

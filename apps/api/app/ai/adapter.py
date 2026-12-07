@@ -140,11 +140,15 @@ class ProviderError(Exception):
         status: int | None,
         retry_after: float | None,
         timed_out: bool = False,
+        invalid_output: bool = False,
     ) -> None:
         super().__init__(message)
         self.status = status
         self.retry_after = retry_after
         self.timed_out = timed_out
+        # The model ran but couldn't produce valid JSON in JSON mode (Groq's 400
+        # json_validate_failed): another model may (ADR 0036).
+        self.invalid_output = invalid_output
 
     @property
     def rate_limited(self) -> bool:
@@ -227,6 +231,30 @@ def provider_message(response: httpx.Response) -> str | None:
     return message
 
 
+JSON_FAILED_CODE = "json_validate_failed"
+_JSON_FAILED_MESSAGES = ("failed to generate json", "failed to validate json")
+
+
+def failed_json(response: httpx.Response) -> bool:
+    """A 400 saying the model couldn't produce valid JSON in JSON mode: Groq's
+    ``json_validate_failed`` code, or its "Failed to generate/validate JSON" message."""
+    if response.status_code != 400:
+        return False
+    try:
+        body: Any = response.json()
+    except ValueError:
+        return False
+    if isinstance(body, list) and body:
+        body = body[0]
+    error = body.get("error") if isinstance(body, dict) else None
+    if not isinstance(error, dict):
+        return False
+    if error.get("code") == JSON_FAILED_CODE:
+        return True
+    message = error.get("message")
+    return isinstance(message, str) and message.lower().startswith(_JSON_FAILED_MESSAGES)
+
+
 def http_error(name: str, response: httpx.Response) -> str:
     """``"gemini: HTTP 400: Thinking level MINIMAL is not supported…"``."""
     message = provider_message(response)
@@ -268,6 +296,7 @@ class OpenAICompatAdapter:
                 http_error(name, response),
                 status=response.status_code,
                 retry_after=retry_after_seconds(response),
+                invalid_output=failed_json(response),
             )
         try:
             return response.json()

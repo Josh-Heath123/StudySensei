@@ -18,6 +18,7 @@ Run them from the repo root with the Docker database up (`npm run db:up`; `npm r
 | Practice (**real AI calls**) | `uv run --directory apps/api python -m evals.practice cos330`, then `... python -m evals.practice score cos330` | Practice items written for the 6 topics in `practice/cos330.yaml` (8 each), not stored; a spot-check sheet for a person to mark; then grounded %, and answerable % overall and by kind. **Target:** at least 90 % of at least 30 marked items answerable from their cited source |
 | Practice marking (**real AI calls**) | `uv run --directory apps/api python -m evals.practice_marking cos330` | 10 short-answer items written on the fly from the same topics (not stored), three answers each with a known verdict, marked as `POST /practice/items/{id}/mark` does: agreement overall and per expected verdict. Writes `evals/results/practice-marking-cos330.json`. No pass mark |
 | Transcription | `uv run --directory apps/api python -m evals.transcription cos330` | The stored transcriptions of scanned past-paper pages (ADR 0034), read through `paper_pages_for_prompt`: for each key part on a transcribed page, whether its label and its marks appear (spike S2's `label_found` and `marks_found`); the calls in `ai_usage`; the redaction tokens in the stored text. Writes `evals/results/transcription-cos330.json`. **Target:** S2's, every label and every mark (59 of 59 each); exit code 1 below it |
+| Past papers | `uv run --directory apps/api python -m evals.pastpapers cos330` | The questions the app stored for each key paper (ADR 0037), scored with spike S2's metrics: segmentation exact, missing and extra over the 103 parts, and printed totals matched; chapter, subtopic and type agreement over all 103 parts (unanswered counts as disagreement), beside S2's figure over the answered parts and the strong-only figures; checks per paper by kind; calls by purpose, model and outcome; whether segmentation B ran. Writes `evals/results/pastpapers-cos330.json`. **Targets:** at least 90 % exact and at least 80 % chapter agreement over all parts; exit code 1 below either |
 
 ### The tutor eval
 
@@ -103,6 +104,17 @@ Run them from the repo root with the Docker database up (`npm run db:up`; `npm r
   (`scrub_text`) in the stored text.
 - **What's committed:** the results file holds numbers and part numbers only. The eval never prints or writes
   transcription text, titles or page contents.
+
+### The past-paper eval
+
+- **What it reads:** the questions and topics the app stored (`past_questions`, `past_question_topics`), never a
+  fresh call. Parse first with `uv run --directory apps/api python -m app.past_papers.parse --material <id>`
+  (`--list` shows each paper's year, sitting, parse status, question count, pages still to transcribe and why it
+  can't be parsed; `--dry-run` the page and character counts it would send).
+- **Matching:** papers by year and sitting, as the transcription eval does. Only questions with marks (leaves)
+  are scored; inferred parents aren't parts. A part's chapter is its first topic's top-level ancestor, its
+  subtopics the rest that aren't chapters.
+- **What's committed:** numbers and part numbers only. Never question text, anchors, titles or page contents.
 
 ## What's committed, and what isn't
 

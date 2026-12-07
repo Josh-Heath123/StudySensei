@@ -91,6 +91,12 @@ class PastPaper(Base):
     parse_status: Mapped[str] = mapped_column(
         String(20), default="not_parsed", server_default="not_parsed"
     )
+    # Why the last parse failed, in words safe to show (ADR 0037).
+    parse_error: Mapped[str | None] = mapped_column(Text)
+    # The route keys that segmented and classified it: "seg; cls".
+    parse_model: Mapped[str | None] = mapped_column(String(120))
+    # The total the model read off the paper: shown beside printed_total, never copied into it.
+    ai_total: Mapped[Decimal | None] = mapped_column(Numeric(5, 1))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), onupdate=func.now()

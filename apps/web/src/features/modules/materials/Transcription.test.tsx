@@ -4,7 +4,7 @@ import userEvent from "@testing-library/user-event";
 import { json, mockApi } from "@/test/mockApi";
 import { renderApp } from "@/test/render";
 
-import { aModule, aTopicMap } from "../fixtures";
+import { aModule, aTopicMap, someQuestions } from "../fixtures";
 import type { Material, PastPaper } from "./api";
 import { openPdf, type PdfDocument } from "./pdf";
 import { TRANSCRIBE_CONSENT, type Transcription } from "./transcribing";
@@ -90,6 +90,7 @@ function serve(material: Material, routes: Parameters<typeof mockApi>[0] = {}) {
     "GET /modules/:id/topic-map/materials": () => [],
     "GET /materials/:id/paper": () => PAPER,
     "GET /materials/:id/pages": () => PAGES,
+    "GET /materials/:id/questions": () => someQuestions(),
     ...routes,
   });
 }

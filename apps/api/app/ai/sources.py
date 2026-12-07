@@ -26,6 +26,7 @@ from typing import Literal
 from sqlalchemy import ColumnElement, any_, not_, or_, select, tuple_
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.ai.redaction import redact_text
 from app.models import Chunk, Material, MaterialPage, PageTranscription, PastPaper
 from app.services.errors import Invalid, NotFound
 
@@ -328,6 +329,14 @@ async def _untranscribed_pages(
     return list(rows)
 
 
+async def untranscribed_pages(
+    session: AsyncSession, material_id: uuid.UUID, *, user_id: uuid.UUID
+) -> list[int]:
+    """Pages of the user's past paper that need transcription, aren't left out and have none,
+    whatever the paper's own conditions: a parse waits until there are none (ADR 0037)."""
+    return await _untranscribed_pages(session, material_id, user_id=user_id, ready=False)
+
+
 async def transcribable_pages(
     session: AsyncSession, material_id: uuid.UUID, *, user_id: uuid.UUID
 ) -> list[int]:
@@ -373,6 +382,10 @@ async def transcription_block(
     return None
 
 
+def _for_prompt(text: str) -> str:
+    return scrub_text(redact_text(text))
+
+
 async def paper_pages_for_prompt(
     session: AsyncSession, material_id: uuid.UUID, *, user_id: uuid.UUID
 ) -> tuple[str, list[SourcePage]]:
@@ -381,8 +394,8 @@ async def paper_pages_for_prompt(
     The same refusals and exclusions as ``material_pages_for_prompt`` (``Invalid`` for AI off
     or an own script; left-out pages not returned at all), and ``NotFound`` unless it's the
     user's past paper. Each page's text is its transcription when it has one, else its
-    extracted text, through ``scrub_text``; a page that needs transcription and has none
-    comes back empty with ``is_scanned`` true.
+    extracted text, through ``redact_text`` and ``scrub_text``; a page that needs
+    transcription and has none comes back empty with ``is_scanned`` true.
     """
     row = (
         await session.execute(
@@ -425,10 +438,12 @@ async def paper_pages_for_prompt(
     )
     pages = []
     for number, page_title, text, needs, transcription in rows:
+        # Redacted and scrubbed on the way out, whatever the source: text-layer pages are
+        # never transcribed, and a stored transcription gets today's rules (ADR 0037).
         if transcription is not None:
-            pages.append(SourcePage(number, page_title, scrub_text(transcription)))
+            pages.append(SourcePage(number, page_title, _for_prompt(transcription)))
         elif needs:
             pages.append(SourcePage(number, page_title, "", is_scanned=True))
         else:
-            pages.append(SourcePage(number, page_title, scrub_text(text)))
+            pages.append(SourcePage(number, page_title, _for_prompt(text)))
     return scrub_title(title), pages

@@ -780,6 +780,49 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/materials/{material_id}/questions": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Get Questions
+     * @description A past paper's questions as AI found them, in order (without their anchors), the
+     *     parse's state and the checks to look at (ADR 0037). 404 unless the material is yours and
+     *     a past paper.
+     */
+    get: operations["get_questions_materials__material_id__questions_get"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/materials/{material_id}/parse": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Start Parse
+     * @description Send the paper's text to AI to find and classify its questions (ADR 0037). 409 while a
+     *     parse of it is queued or running; 422 with the reason when it can't be parsed now.
+     */
+    post: operations["start_parse_materials__material_id__parse_post"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/materials/{material_id}/retry": {
     parameters: {
       query?: never;
@@ -2090,6 +2133,38 @@ export interface components {
       /** Last Fetched At */
       last_fetched_at: string | null;
     };
+    /**
+     * CheckOut
+     * @description Something to look at before the questions count, worked out when they're read.
+     */
+    CheckOut: {
+      /**
+       * Kind
+       * @enum {string}
+       */
+      kind:
+        | "marks_total"
+        | "duplicate_number"
+        | "number_gap"
+        | "anchor_not_found"
+        | "page_without_parts"
+        | "no_topic";
+      /**
+       * Level
+       * @enum {string}
+       */
+      level: "problem" | "warning";
+      /** Numbers */
+      numbers: string[];
+      /** Pages */
+      pages: number[];
+      /** Leaf Total */
+      leaf_total?: number | null;
+      /** Expected */
+      expected?: number | null;
+      /** Source */
+      source?: ("printed" | "ai") | null;
+    };
     /** ClearedTopics */
     ClearedTopics: {
       /** Deleted */
@@ -3382,6 +3457,86 @@ export interface components {
     PushTestOut: {
       /** Devices */
       devices: components["schemas"]["PushDeviceOutcomeOut"][];
+    };
+    /**
+     * QuestionOut
+     * @description One marked part (or a parent whose marks are its parts'). Its anchor stays in the
+     *     database: it's never returned.
+     */
+    QuestionOut: {
+      /**
+       * Id
+       * Format: uuid
+       */
+      id: string;
+      /** Number */
+      number: string;
+      /** Parent Id */
+      parent_id: string | null;
+      /** Marks */
+      marks: number | null;
+      /** Page */
+      page: number;
+      /** Type */
+      type: ("recall" | "explain" | "apply" | "calculate" | "essay") | null;
+      /**
+       * Status
+       * @enum {string}
+       */
+      status: "draft" | "confirmed";
+      /**
+       * Source
+       * @enum {string}
+       */
+      source: "ai" | "student";
+      /** No Good Topic */
+      no_good_topic: boolean;
+      /** Topics */
+      topics: components["schemas"]["QuestionTopicOut"][];
+    };
+    /** QuestionTopicOut */
+    QuestionTopicOut: {
+      /**
+       * Topic Id
+       * Format: uuid
+       */
+      topic_id: string;
+      /** Name */
+      name: string;
+      /** Rank */
+      rank: number;
+    };
+    /**
+     * QuestionsOut
+     * @description A past paper's questions as found by AI, with the checks on them (ADR 0037).
+     */
+    QuestionsOut: {
+      /**
+       * Parse Status
+       * @enum {string}
+       */
+      parse_status: "not_parsed" | "parsing" | "needs_review" | "confirmed" | "failed";
+      /** Parse Error */
+      parse_error: string | null;
+      /** Parse Model */
+      parse_model: string | null;
+      /**
+       * Job
+       * @enum {string}
+       */
+      job: "idle" | "queued" | "running" | "failed";
+      /** Blocked */
+      blocked: string | null;
+      /** Printed Total */
+      printed_total: number | null;
+      /** Ai Total */
+      ai_total: number | null;
+      /** Marks Sum */
+      marks_sum: number;
+      /** Questions */
+      questions: components["schemas"]["QuestionOut"][];
+      /** Checks */
+      checks: components["schemas"]["CheckOut"][];
     };
     /** QueueCounts */
     QueueCounts: {
@@ -5953,6 +6108,68 @@ export interface operations {
         };
         content: {
           "application/json": components["schemas"]["TranscriptionOut"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  get_questions_materials__material_id__questions_get: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        material_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["QuestionsOut"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  start_parse_materials__material_id__parse_post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        material_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["QuestionsOut"];
         };
       };
       /** @description Validation Error */

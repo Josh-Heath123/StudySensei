@@ -215,7 +215,8 @@ async def test_a_block_done_early_shows_at_its_measured_time(
     on_day = (await alice_api.get("/plan", params={"from": day, "to": day})).json()["blocks"]
     assert block["id"] in {b["id"] for b in on_day}
     slot_day = slot[0].astimezone(tz).date()
-    if slot_day != began.astimezone(tz).date():
+    # A session that runs past midnight is on both days, so only a day it never touched counts.
+    if slot_day not in {began.astimezone(tz).date(), ended.astimezone(tz).date()}:
         there = (
             await alice_api.get(
                 "/plan", params={"from": slot_day.isoformat(), "to": slot_day.isoformat()}
