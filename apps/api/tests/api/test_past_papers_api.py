@@ -13,6 +13,11 @@ from tests.academics.conftest import Rows
 from tests.api.test_materials_api import upload
 from tests.materials import samples
 
+
+def fields(field: str, value: object) -> dict[str, Any]:
+    return {field: value}
+
+
 OWN = "This is your own submission. It's never sent to AI."
 
 
@@ -69,7 +74,7 @@ async def test_paper_fields_on_another_kind_are_422(
         ("printed_total", "50"),
         ("own_submission", False),
     ]:
-        response = await upload(alice_api, alice.module.id, kind="slides", **{field: value})
+        response = await upload(alice_api, alice.module.id, kind="slides", **fields(field, value))
         assert response.status_code == 422, field
     assert await session.scalar(select(func.count()).select_from(Material)) == 0
 
@@ -82,7 +87,9 @@ async def test_bad_paper_fields_are_422(alice_api: AsyncClient, alice: Rows) -> 
         ("printed_total", "0"),
         ("printed_total", "12.25"),
     ]:
-        response = await upload(alice_api, alice.module.id, kind="past_paper", **{field: value})
+        response = await upload(
+            alice_api, alice.module.id, kind="past_paper", **fields(field, value)
+        )
         assert response.status_code == 422, (field, value)
 
 

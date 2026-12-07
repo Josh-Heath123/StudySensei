@@ -2,7 +2,7 @@
 pages, in the query (ADR 0033)."""
 
 import pytest
-from sqlalchemy import update
+from sqlalchemy import delete, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.ai.sources import OWN_SUBMISSION, material_pages_for_prompt
@@ -55,7 +55,7 @@ async def test_an_own_script_is_refused_even_with_ai_on(session: AsyncSession, a
 async def test_other_kinds_are_unaffected(session: AsyncSession, alice: Rows) -> None:
     paper = await add_paper(session, alice.user, alice.module, texts=TEXTS)
     # A material without a past_papers row (any other kind) returns every page.
-    await session.execute(PastPaper.__table__.delete().where(PastPaper.material_id == paper.id))
+    await session.execute(delete(PastPaper).where(PastPaper.material_id == paper.id))
     await session.execute(update(Material).where(Material.id == paper.id).values(kind="notes"))
     await session.commit()
     _, pages = await material_pages_for_prompt(session, paper.id, user_id=alice.user.id)

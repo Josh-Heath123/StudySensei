@@ -81,9 +81,7 @@ def upgrade() -> None:
         sa.CheckConstraint(_in("sitting", SITTINGS), name="ck_past_papers_sitting"),
         sa.CheckConstraint("printed_total > 0", name="ck_past_papers_printed_total"),
         sa.CheckConstraint("1 <= ALL(excluded_pages)", name="ck_past_papers_excluded_pages"),
-        sa.CheckConstraint(
-            _in("parse_status", PARSE_STATUSES), name="ck_past_papers_parse_status"
-        ),
+        sa.CheckConstraint(_in("parse_status", PARSE_STATUSES), name="ck_past_papers_parse_status"),
         sa.CheckConstraint(
             "NOT own_submission OR parse_status = 'not_parsed'",
             name="ck_past_papers_own_submission_not_parsed",
