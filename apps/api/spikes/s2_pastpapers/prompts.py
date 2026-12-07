@@ -24,7 +24,7 @@ PARTS_RULES = """How to list the parts:
   Question 2 with parts a), b) gives "2.a", "2.b"; part (ii) of 1 a) gives "1.a.ii". When a
   question numbers its items afresh (Question 3 with items 1., 2. and item 2 with (a), (b)),
   include the item: "3.1", "3.2.a", "3.2.b". A question with no sub-parts is "4".
-- Items that share one mark total (e.g. "a) Virus b) Worm ... [10]") are ONE part with that total.
+- Items that share one mark total (e.g. "a) Term one b) Term two ... [10]") are ONE part with that total.
 - A bracketed total after a question's last part (e.g. "[20]") is the question's total, not a part.
 - parent: the enclosing number in the same form ("3.2" for "3.2.a", "3" for "3.1"), or null.
 - marks: the part's own marks as printed, e.g. "(5)", "[5]", "(5 marks)".
@@ -39,7 +39,7 @@ PARTS_RULES = """How to list the parts:
 PARTS_RULES_V1 = """How to list the parts:
 - List every part that carries its own marks, in paper order, numbered as printed: "1a", "1a.ii",
   "3.2", "1.1(a)". A question with no sub-parts is one part ("4").
-- Items that share one mark total (e.g. "a) Virus b) Worm ... [10]") are ONE part with that total.
+- Items that share one mark total (e.g. "a) Term one b) Term two ... [10]") are ONE part with that total.
 - A bracketed total after the last sub-part (e.g. "[20]") is the question's total, not a part.
 - parent: the enclosing question's number ("3" for "3.2"), or null for a whole question.
 - marks: the part's own marks as printed, e.g. "(5)", "[5]", "(5 marks)".
