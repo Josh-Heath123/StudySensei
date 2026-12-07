@@ -197,11 +197,11 @@ async def test_paper_pages_scrub_student_numbers_and_emails(
         texts=[planted, SHORT],
         scanned=frozenset(),
     )
-    await add_transcription(session, paper, 2, "Marked for u7654321 (5)")
+    await add_transcription(session, paper, 2, "Marked for u87654321 (5)")
 
     title, pages = await paper_pages_for_prompt(session, paper.id, user_id=alice.user.id)
 
     sent = title + "".join(p.text for p in pages)
-    assert "12345678" not in sent and "7654321" not in sent and "@" not in sent
+    assert "12345678" not in sent and "87654321" not in sent and "@" not in sent
     assert "[id]" in pages[0].text and "[email]" in pages[0].text
     assert pages[1].text == "Marked for [id] (5)"

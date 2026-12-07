@@ -59,9 +59,11 @@ def scrub_title(title: str) -> str:
     return _SPACES.sub(" ", scrubbed).strip()
 
 
-# Inside page text: a letter then 7 or more digits as one token ("u12345678"), and an email
-# address. Bare digit runs stay: course text is full of numbers.
-_STUDENT_NUMBER = re.compile(r"\b[A-Za-z]\d{7,}\b")
+# Inside page text: a student number in UP's format, u or U and exactly 8 digits, with anything
+# but a letter or digit beside it ("x_u12345678.pdf" too: \b counts "_" as part of a word), and
+# an email address. Bare digit runs and hex in slides stay: course text is full of them
+# (ADR 0035).
+_STUDENT_NUMBER = re.compile(r"(?<![A-Za-z0-9])[uU]\d{8}(?!\d)")
 _EMAIL = re.compile(r"[\w.+-]+@[\w-]+(\.[\w-]+)+")
 
 

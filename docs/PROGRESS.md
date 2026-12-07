@@ -2,6 +2,20 @@
 
 Newest first. 3–5 lines per session: what was done, what was decided, what's next.
 
+## 2026-12-07: Phase 6, task 2 follow-up (the review of #55 and the COS330 transcription run)
+
+- **From #55's review:** `scrub_text` now matches UP's student-number format, `u` or `U` and exactly 8 digits with no
+  letter or digit beside it, so `x_u12345678.pdf` is caught and hex in slides isn't (ADR 0035, amends 0034; examples
+  and Hypothesis properties with a u-number beside `_ . ( ) - /` or a space). The two 200 ms performance tests
+  already took the best of 3 runs; they now say why (shared CI runners). #55's flake was a best of 3 at 212 ms.
+  Also a flaky reminders test: it picked the newest job by `created_at`, which a test transaction shares; now by id.
+- **The real-data run:** `--list` matched (8 papers, all `test_1` with a year; 13 left out on the 22-page paper; one
+  own script; three with AI off). Dry runs: 17 pages (2 + 9 + 6), none from pages 10–22. Transcribed all 17 in one
+  pass each: 17 calls, all `gemini/gemini-3.5-flash-lite`, 0 turned away.
+- **New eval `evals.transcription`:** labels 59/59 and marks 59/59 (S2's target), per paper 11/11, 33/33, 15/15.
+  Redactions in the stored text: `[name]` 2, `[id]` 0, `[email]` 0. Numbers in `evals/results/transcription-cos330.json`.
+- **Next:** task 3, segmentation and classification, reading pages through `paper_pages_for_prompt`.
+
 ## 2026-12-07: Phase 6, task 2 (opt-in transcription of scanned pages)
 
 - **From #54's review:** an own script can't change kind (409, "Untick that in Paper details first"; ADR 0034 replaces

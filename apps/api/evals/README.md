@@ -17,6 +17,7 @@ Run them from the repo root with the Docker database up (`npm run db:up`; `npm r
 | Tutor (**real AI calls**) | `uv run --directory apps/api python -m evals.tutor cos330 --label run1 --review <file outside the repo>` | 20 questions through the tutor in answer mode, each with its topic: cited pages, whether one is acceptable, coverage, "doesn't cover" answers, time to first token, the model; then "Quiz me" after 5 of them. Writes `evals/results/tutor-<date>-<label>.json`. **Target:** a correct page cited for ≥ 17 of 20 (85 %), first token under 2 s |
 | Practice (**real AI calls**) | `uv run --directory apps/api python -m evals.practice cos330`, then `... python -m evals.practice score cos330` | Practice items written for the 6 topics in `practice/cos330.yaml` (8 each), not stored; a spot-check sheet for a person to mark; then grounded %, and answerable % overall and by kind. **Target:** at least 90 % of at least 30 marked items answerable from their cited source |
 | Practice marking (**real AI calls**) | `uv run --directory apps/api python -m evals.practice_marking cos330` | 10 short-answer items written on the fly from the same topics (not stored), three answers each with a known verdict, marked as `POST /practice/items/{id}/mark` does: agreement overall and per expected verdict. Writes `evals/results/practice-marking-cos330.json`. No pass mark |
+| Transcription | `uv run --directory apps/api python -m evals.transcription cos330` | The stored transcriptions of scanned past-paper pages (ADR 0034), read through `paper_pages_for_prompt`: for each key part on a transcribed page, whether its label and its marks appear (spike S2's `label_found` and `marks_found`); the calls in `ai_usage`; the redaction tokens in the stored text. Writes `evals/results/transcription-cos330.json`. **Target:** S2's, every label and every mark (59 of 59 each); exit code 1 below it |
 
 ### The tutor eval
 
@@ -87,6 +88,21 @@ Run them from the repo root with the Docker database up (`npm run db:up`; `npm r
 
 `... python -m evals.topic_extraction cos330 --export` rewrites the reference from the dev database
 (after a deliberate review, not to make the eval pass).
+
+### The transcription eval
+
+- **What it reads:** the transcriptions the app stored (`page_transcriptions`), never a fresh call. Run the
+  transcriptions first with `uv run --directory apps/api python -m app.past_papers.transcribe --material <id>`
+  (`--list` shows each paper's year, sitting, flags and page counts; `--dry-run` the page numbers it would send).
+- **Matching:** the key's papers (`pastpapers/cos330.yaml`, labels like `ST1 2016`) are matched to the module's
+  past papers by year and sitting (`ST1` is `test_1`). A paper with no transcribed pages scores 0 parts.
+- **Scoring:** only parts on a transcribed page count. The text is what `paper_pages_for_prompt` returns, so it's
+  what task 3 will see: redacted and scrubbed, left-out pages gone. Missed parts are listed by number.
+- **Usage and redactions:** calls by model and outcome for purpose `past_paper_transcribe` (turned away = rate
+  limited, overloaded or too large), and the count of `[name]` (`redact_text`), `[id]` and `[email]`
+  (`scrub_text`) in the stored text.
+- **What's committed:** the results file holds numbers and part numbers only. The eval never prints or writes
+  transcription text, titles or page contents.
 
 ## What's committed, and what isn't
 
