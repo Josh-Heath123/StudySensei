@@ -60,6 +60,13 @@ function serve(list: Material[], routes: Parameters<typeof mockApi>[0] = {}) {
     "GET /modules/:id/materials": () => list,
     "GET /modules/:id/topic-map": () => aTopicMap(),
     "GET /modules/:id/topic-map/materials": () => [],
+    "GET /materials/:id/transcription": () => ({
+      pages_needed: [],
+      pages_done: [],
+      blocked: "nothing_to_do",
+      status: "idle",
+      error: null,
+    }),
     ...routes,
   });
 }

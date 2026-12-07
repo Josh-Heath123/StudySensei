@@ -30,6 +30,7 @@ import {
   useDeleteMaterial,
   useMaterials,
   useMaterialTopicStates,
+  useTranscription,
   useRetryMaterial,
   useRetryMaterialTopics,
   type MaterialTopicState,
@@ -51,6 +52,7 @@ import { KindDialog } from "./KindDialog";
 import { MaterialSearch } from "./MaterialSearch";
 import { PagesDialog } from "./PagesDialog";
 import { PaperDialog } from "./PaperDialog";
+import { isTranscribing, progressText } from "./transcribing";
 import {
   leftOutText,
   OWN_SCRIPT_HINT,
@@ -489,6 +491,7 @@ function MaterialRow({
           </p>
         )}
         <StatusChip material={material} status={status} />
+        {paper && <TranscriptionLine material={material} />}
         {topicLine && (
           <p
             className={cn(
@@ -586,6 +589,31 @@ function MaterialRow({
 }
 
 /** The processing state as a chip: its words say it, the colour and icon only echo them. */
+/** "Transcribing: 3 of 9 pages" on a past paper's row while its scanned pages are read. */
+function TranscriptionLine({ material }: { material: Material }) {
+  const paper = material.paper;
+  // Only papers that can have something to transcribe ask (one request per such paper).
+  const asks =
+    material.status === "ready" &&
+    material.allow_ai &&
+    !(paper?.own_submission ?? false) &&
+    (material.scanned_page_count ?? 0) > 0;
+  const transcription = useTranscription(material.id, asks);
+  const t = transcription.data;
+  if (!t) return null;
+  if (isTranscribing(t)) {
+    return (
+      <p role="status" className="mt-0.5 text-xs">
+        {progressText(t)}
+      </p>
+    );
+  }
+  if (t.status === "failed") {
+    return <p className="text-danger mt-0.5 text-xs">Transcription stopped: see Paper details</p>;
+  }
+  return null;
+}
+
 function StatusChip({ material, status }: { material: Material; status: StatusText }) {
   const Icon =
     status.tone === "danger"

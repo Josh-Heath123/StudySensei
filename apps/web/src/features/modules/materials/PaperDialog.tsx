@@ -15,6 +15,7 @@ import { NativeSelect } from "@/ui/native-select";
 
 import { usePages, usePaper, useUpdatePaper, type Material, type PastPaper } from "./api";
 import { PagesDialog } from "./PagesDialog";
+import { ScannedPages } from "./Transcription";
 import {
   LEAVE_OUT_HINT,
   leftOutText,
@@ -231,6 +232,8 @@ function PaperForm({
             </ul>
           )}
         </fieldset>
+
+        <ScannedPages material={material} />
 
         {problem && (
           <p role="alert" className="text-danger text-sm">

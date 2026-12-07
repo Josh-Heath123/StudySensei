@@ -6,6 +6,7 @@ import type { components } from "@/lib/api/schema";
 
 import type { MaterialKind } from "./kinds";
 import type { Sitting } from "./paper";
+import { isTranscribing, type Transcription } from "./transcribing";
 
 export type Material = components["schemas"]["MaterialOut"];
 export type MaterialChanges = components["schemas"]["MaterialUpdate"];
@@ -108,6 +109,8 @@ function useMaterialMutation<TArgs>(
         queryClient.invalidateQueries({ queryKey: materialKeys.list(moduleId) }),
         // A change of kind adds or removes a past paper's details.
         queryClient.invalidateQueries({ queryKey: ["materials", "paper"] }),
+        // AI on or off decides whether scanned pages may be transcribed.
+        queryClient.invalidateQueries({ queryKey: ["materials", "transcription"] }),
       ]),
   });
 }
@@ -143,6 +146,8 @@ export type PastPaper = components["schemas"]["PastPaperOut"];
 export type PastPaperChanges = components["schemas"]["PastPaperUpdate"];
 
 const paperKey = (materialId: string) => ["materials", "paper", materialId] as const;
+const transcriptionKey = (materialId: string) =>
+  ["materials", "transcription", materialId] as const;
 
 /** A past paper's details; `enabled` false for any other kind. */
 export function usePaper(materialId: string, enabled = true) {
@@ -169,7 +174,52 @@ export function useUpdatePaper(moduleId: string, materialId: string) {
         }),
       ),
     onSuccess: (paper) => queryClient.setQueryData(paperKey(materialId), paper),
-    onSettled: () => queryClient.invalidateQueries({ queryKey: materialKeys.list(moduleId) }),
+    onSettled: () =>
+      Promise.all([
+        queryClient.invalidateQueries({ queryKey: materialKeys.list(moduleId) }),
+        // Year, sitting, left-out pages and own script decide what may be transcribed.
+        queryClient.invalidateQueries({ queryKey: transcriptionKey(materialId) }),
+      ]),
+  });
+}
+
+// --- Transcription of scanned pages (ADR 0034) -----------------------------------------
+
+/** A past paper's scanned pages and their transcription; polls while a run is queued or
+ * running, and refreshes the paper's pages when one ends. */
+export function useTranscription(materialId: string, enabled = true) {
+  const queryClient = useQueryClient();
+  return useQuery({
+    queryKey: transcriptionKey(materialId),
+    enabled,
+    queryFn: async () => {
+      const before = queryClient.getQueryData<Transcription>(transcriptionKey(materialId));
+      const now = await unwrap(
+        api.GET("/materials/{material_id}/transcription", {
+          params: { path: { material_id: materialId } },
+        }),
+      );
+      if (now.pages_done.length !== before?.pages_done.length) {
+        void queryClient.invalidateQueries({ queryKey: ["materials", "pages", materialId] });
+      }
+      return now;
+    },
+    refetchInterval: (query) => (isTranscribing(query.state.data) ? POLL_MS : false),
+  });
+}
+
+/** Queue the transcription ("Transcribe N pages", and "Try again" after a failure). */
+export function useStartTranscription(materialId: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: () =>
+      unwrap(
+        api.POST("/materials/{material_id}/transcription", {
+          params: { path: { material_id: materialId } },
+        }),
+      ),
+    onSuccess: (state) => queryClient.setQueryData(transcriptionKey(materialId), state),
+    onError: () => queryClient.invalidateQueries({ queryKey: transcriptionKey(materialId) }),
   });
 }
 

@@ -3,9 +3,10 @@ import { useState } from "react";
 import { cn } from "@/lib/utils";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/ui/dialog";
 
-import { useMaterial, usePages } from "./api";
+import { useMaterial, usePage, usePages } from "./api";
 import { MaterialViewer, type ViewedMaterial } from "./MaterialViewer";
 import { plainText } from "./searchResults";
+import { needsTranscription } from "./transcribing";
 
 /**
  * The one way to read a material's pages: the page list down the side and the viewer
@@ -31,6 +32,10 @@ export function PagesDialog({
   const current = chosen ?? pages.data?.[0]?.page_number ?? 1;
   const summary = pages.data?.find((p) => p.page_number === current);
   const empty = pages.data?.length === 0;
+  // A scanned page's transcription by AI, if it has one (ADR 0034).
+  const unread = summary !== undefined && needsTranscription(summary);
+  const page = usePage(material.id, unread ? current : null);
+  const transcription = unread ? page.data?.transcription : null;
 
   return (
     <Dialog open onOpenChange={(open) => !open && onClose()}>
@@ -108,10 +113,21 @@ export function PagesDialog({
                 pageCount={pages.data.length}
                 onPageChange={setChosen}
               />
-              {summary?.is_scanned && (
-                <p className="text-muted mt-2 text-xs">
-                  Very little text on this page: it will also be read from its image later.
-                </p>
+              {transcription ? (
+                <section aria-label="Transcribed by AI" className="mt-3 grid gap-1">
+                  <h3 className="text-muted text-xs font-semibold tracking-wide uppercase">
+                    Transcribed by AI
+                  </h3>
+                  <p className="border-line bg-subtle rounded-md border p-3 text-sm whitespace-pre-wrap">
+                    {transcription}
+                  </p>
+                </section>
+              ) : (
+                summary?.is_scanned && (
+                  <p className="text-muted mt-2 text-xs">
+                    Very little text on this page: it will also be read from its image later.
+                  </p>
+                )
               )}
             </div>
           </div>
