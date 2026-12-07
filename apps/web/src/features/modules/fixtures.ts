@@ -2,6 +2,7 @@ import { toIso } from "@/lib/dates";
 
 import type { AiStatus, Module, TopicMapStatus, TopicMastery, TopicNode } from "./api";
 import type { Assessment } from "./assessments/api";
+import type { Questions } from "./materials/finding";
 import type { SessionRow } from "./sessions/api";
 import type { Task } from "./tasks/api";
 
@@ -142,6 +143,23 @@ export function aMastery(overrides: Partial<TopicMastery> = {}): TopicMastery {
       rating_source: "none",
     },
     basis: "Not enough practice yet: 0 of 3 attempts. With no rating yet, 50 % is assumed for now.",
+    ...overrides,
+  };
+}
+
+/** A past paper's questions: none yet, nothing blocking, no parse run. */
+export function someQuestions(overrides: Partial<Questions> = {}): Questions {
+  return {
+    parse_status: "not_parsed",
+    parse_error: null,
+    parse_model: null,
+    job: "idle",
+    blocked: null,
+    printed_total: null,
+    ai_total: null,
+    marks_sum: 0,
+    questions: [],
+    checks: [],
     ...overrides,
   };
 }

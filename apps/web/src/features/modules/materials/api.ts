@@ -6,6 +6,7 @@ import type { components } from "@/lib/api/schema";
 
 import type { MaterialKind } from "./kinds";
 import type { Sitting } from "./paper";
+import { isParsing, type Questions } from "./finding";
 import { isTranscribing, type Transcription } from "./transcribing";
 
 export type Material = components["schemas"]["MaterialOut"];
@@ -111,6 +112,8 @@ function useMaterialMutation<TArgs>(
         queryClient.invalidateQueries({ queryKey: ["materials", "paper"] }),
         // AI on or off decides whether scanned pages may be transcribed.
         queryClient.invalidateQueries({ queryKey: ["materials", "transcription"] }),
+        // ...and whether its questions may be found.
+        queryClient.invalidateQueries({ queryKey: ["materials", "questions"] }),
       ]),
   });
 }
@@ -148,6 +151,7 @@ export type PastPaperChanges = components["schemas"]["PastPaperUpdate"];
 const paperKey = (materialId: string) => ["materials", "paper", materialId] as const;
 const transcriptionKey = (materialId: string) =>
   ["materials", "transcription", materialId] as const;
+const questionsKey = (materialId: string) => ["materials", "questions", materialId] as const;
 
 /** A past paper's details; `enabled` false for any other kind. */
 export function usePaper(materialId: string, enabled = true) {
@@ -179,6 +183,8 @@ export function useUpdatePaper(moduleId: string, materialId: string) {
         queryClient.invalidateQueries({ queryKey: materialKeys.list(moduleId) }),
         // Year, sitting, left-out pages and own script decide what may be transcribed.
         queryClient.invalidateQueries({ queryKey: transcriptionKey(materialId) }),
+        // ...and whether its questions may be found.
+        queryClient.invalidateQueries({ queryKey: questionsKey(materialId) }),
       ]),
   });
 }
@@ -201,6 +207,8 @@ export function useTranscription(materialId: string, enabled = true) {
       );
       if (now.pages_done.length !== before?.pages_done.length) {
         void queryClient.invalidateQueries({ queryKey: ["materials", "pages", materialId] });
+        // A page transcribed may be the last one a parse was waiting for.
+        void queryClient.invalidateQueries({ queryKey: questionsKey(materialId) });
       }
       return now;
     },
@@ -220,6 +228,46 @@ export function useStartTranscription(materialId: string) {
       ),
     onSuccess: (state) => queryClient.setQueryData(transcriptionKey(materialId), state),
     onError: () => queryClient.invalidateQueries({ queryKey: transcriptionKey(materialId) }),
+  });
+}
+
+// --- Finding a past paper's questions (ADR 0037) ----------------------------------------
+
+/** A past paper's questions as AI found them, with their checks; polls while a parse is
+ * queued or running, and refreshes the paper's details when one ends. */
+export function useQuestions(materialId: string, enabled = true) {
+  const queryClient = useQueryClient();
+  return useQuery({
+    queryKey: questionsKey(materialId),
+    enabled,
+    queryFn: async () => {
+      const before = queryClient.getQueryData<Questions>(questionsKey(materialId));
+      const now = await unwrap(
+        api.GET("/materials/{material_id}/questions", {
+          params: { path: { material_id: materialId } },
+        }),
+      );
+      if (isParsing(before) && !isParsing(now)) {
+        void queryClient.invalidateQueries({ queryKey: paperKey(materialId) });
+      }
+      return now;
+    },
+    refetchInterval: (query) => (isParsing(query.state.data) ? POLL_MS : false),
+  });
+}
+
+/** Queue a parse ("Find questions", and "Try again" after a failure). */
+export function useStartParse(materialId: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: () =>
+      unwrap(
+        api.POST("/materials/{material_id}/parse", {
+          params: { path: { material_id: materialId } },
+        }),
+      ),
+    onSuccess: (state) => queryClient.setQueryData(questionsKey(materialId), state),
+    onError: () => queryClient.invalidateQueries({ queryKey: questionsKey(materialId) }),
   });
 }
 
