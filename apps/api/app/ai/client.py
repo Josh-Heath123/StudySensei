@@ -675,6 +675,8 @@ class LLMClient:
                 outcome = "overloaded"
             elif error.too_large:
                 outcome = "too_large"
+            elif error.invalid_output:
+                outcome = "invalid_json"
             else:
                 outcome = "error"
         elif completion is not None and completion.truncated:
@@ -736,7 +738,8 @@ class LLMClient:
         - 429 or 5xx: a background call retries the same model after its Retry-After (or
           a backoff) when that's short. An interactive call never waits (ADR 0013): a 429
           or 503 moves straight on, and any other 5xx fails at once.
-        - 413: the next model (this one stays free for smaller requests).
+        - 413, or a 400 saying the model couldn't produce valid JSON (Groq's
+          ``json_validate_failed``, ADR 0036): the next model (this one stays free).
         - 429, 503, a timeout or a lost connection: this model cools down; the next one.
         - Another 5xx that persists: ``AIUnavailable``. Anything else (401, 400, 404):
           ``AIRequestFailed``, not passed on to the fallbacks (decision 0007).
@@ -750,9 +753,9 @@ class LLMClient:
         ):
             return delay + self._jitter() * max(1.0, delay / 2)
         until = self._now() + max(timedelta(seconds=delay), DEFAULT_COOLDOWN)
-        if exc.too_large:
-            # Too big for this model's limits, not a busy model: the next model may take
-            # it, and this one stays free for smaller requests.
+        if exc.too_large or exc.invalid_output:
+            # Too big for this model's limits, or this model couldn't write valid JSON for
+            # it; not a busy model: the next model may take it, and this one stays free.
             return None
         if exc.turned_away or exc.timed_out or exc.status is None:
             # This model can't take it now: the next one may.
@@ -830,6 +833,8 @@ class LLMClient:
                 raise self._out_of_routes([], [])
         waits: list[datetime] = []
         refusals: list[str] = []
+        # Models that ran but couldn't produce valid JSON (ADR 0036).
+        bad_json: list[str] = []
         for route in routes:
             until = await self._unavailable_now(route, user_id)
             if until is not None:
@@ -858,6 +863,8 @@ class LLMClient:
                         route, role, purpose, user_id, started, None, exc, budget=budget
                     )
                     log.warning("%s failed (%s) for %s", route.key, exc, purpose)
+                    if exc.invalid_output:
+                        bad_json.append(route.key)
                     wait = self._after_failure(route, exc, attempt, waits, interactive=interactive)
                     if wait is None:
                         break
@@ -902,6 +909,10 @@ class LLMClient:
                 )
                 return completion.text, route
 
+        if bad_json and not waits and not refusals:
+            raise AIInvalidOutput(
+                "No AI model could produce valid JSON for this (" + ", ".join(bad_json) + ")."
+            )
         raise self._out_of_routes(waits, refusals)
 
 

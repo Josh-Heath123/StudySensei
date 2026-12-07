@@ -12,7 +12,6 @@
 """
 
 import io
-import re
 import uuid
 from typing import Literal
 
@@ -41,71 +40,6 @@ from app.services.errors import Conflict, Invalid, NotFound
 def needs_transcription(is_scanned: bool, char_count: int) -> bool:
     """A page with no text layer, or too little of one to be the page's content."""
     return is_scanned or char_count < NEARLY_EMPTY_CHARS
-
-
-# --- redaction --------------------------------------------------------------------------
-
-REDACTED = "[name]"
-_TITLE = r"(?:Prof|Professor|Dr|Mr|Mrs|Ms|Miss)\.?"
-_NAME = r"(?:\s+(?:[A-Z]\.\s*)*[A-Z][a-z'\-]+){1,3}"
-_INITIALS = r"(?:\s+(?:[A-Z]\.?\s*){1,3})?"
-STAFF_NAME = re.compile(rf"\b{_TITLE}{_INITIALS}{_NAME}")
-# In capitals: "PROF J SMITH", "DR J. DOE", "PROF SMITH". Without an initial only after PROF,
-# so "DR SITE" (disaster recovery) and "MS WORD" stay.
-_CAPS_SURNAME = r"(?:[ \t]+[A-Z][A-Z'\-]+){1,3}\b"
-_CAPS_INITIALS = r"(?:[ \t]+[A-Z]\.?(?=[ \t]))+"
-STAFF_NAME_CAPS = re.compile(
-    rf"\b(?:(?:PROF|PROFESSOR|DR|MRS|MR|MS|MISS)\.?{_CAPS_INITIALS}|PROF(?:ESSOR)?\.?)"
-    rf"{_CAPS_SURNAME}"
-)
-_LABEL = (
-    r"(?:(?:internal|external|first|second)[ \t]+)?"
-    r"(?:examiner|moderator|lecturer|invigilator)s?"
-)
-# A label at the start of a line, then a colon, a tab or a wide gap (a table cell).
-LABEL_LINE = re.compile(rf"(?im)^([ \t]*{_LABEL}(?:[ \t]*:|\t|[ \t]{{2,}})[ \t]*)(.*)$")
-# A line holding only names: each an optional title and one to four capitalised words or
-# initials, joined by commas, "and" or "&".
-_ONE_NAME = r"(?:(?:Prof|Professor|Dr|Mr|Mrs|Ms|Miss)\.?\s+)?(?:[A-Z][A-Za-z'\-]*\.?\s*){1,4}"
-NAME_ONLY = re.compile(rf"^{_ONE_NAME}(?:(?:,|\band\b|&)\s*{_ONE_NAME})*$")
-
-
-def _is_name_only(line: str) -> bool:
-    stripped = line.strip()
-    return (
-        bool(stripped)
-        and NAME_ONLY.match(stripped) is not None
-        and not any(ch.isdigit() for ch in stripped)
-    )
-
-
-def redact_text(text: str) -> str:
-    """Staff names out of a page's text, before it's stored or sent.
-
-    - A line labelled Examiner(s), Internal/External examiner, Moderator, Lecturer or
-      Invigilator keeps its label and loses the rest; with nothing after the label, the next
-      line goes too when it's only a name.
-    - Titled names anywhere ("Prof A. B. Name", "Dr Name", "PROF J SMITH").
-    """
-    lines = text.split("\n")
-    out: list[str] = []
-    redact_next = False
-    for line in lines:
-        if redact_next and _is_name_only(line):
-            out.append(REDACTED)
-            redact_next = False
-            continue
-        redact_next = False
-        labelled = LABEL_LINE.match(line)
-        if labelled is not None:
-            if labelled.group(2).strip():
-                line = f"{labelled.group(1)}{REDACTED}"
-            else:
-                redact_next = True
-        out.append(line)
-    redacted = "\n".join(out)
-    redacted = STAFF_NAME_CAPS.sub(REDACTED, redacted)
-    return STAFF_NAME.sub(REDACTED, redacted)
 
 
 # --- the prompt and the image -----------------------------------------------------------

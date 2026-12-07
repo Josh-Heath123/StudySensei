@@ -3,7 +3,7 @@
 All names here are invented.
 """
 
-from app.services.past_papers.transcription import REDACTED, redact_text
+from app.ai.redaction import REDACTED, redact_text
 
 
 def test_titled_names_and_examiner_lines_are_redacted() -> None:
@@ -66,3 +66,43 @@ def test_course_words_after_a_capital_abbreviation_stay() -> None:
 def test_ordinary_sentences_about_lecturers_stay() -> None:
     text = "Explain why a lecturer should hash passwords (4)"
     assert redact_text(text) == text
+
+
+def test_a_mixed_case_title_before_initials_and_a_surname_in_capitals_is_caught() -> None:
+    for name in ("Prof AB SMITH", "Dr C. JONES", "Prof A. B. MOKOENA", "Mrs T DLAMINI"):
+        out = redact_text(f"Set by {name} in 2016.")
+        assert out == f"Set by {REDACTED} in 2016.", name
+
+
+def test_numbered_lines_after_a_labelled_line_are_redacted_while_they_hold_only_names() -> None:
+    for marker in ("2.", "2)", "-"):
+        text = (
+            "Examiner: 1. Prof A Smith\n"
+            f"{marker} Thandi Mokoena\n"
+            f"{marker} Sipho Dlamini\n"
+            "Time: 90 minutes\n"
+            f"{marker} Jane Doe"
+        )
+        out = redact_text(text).split("\n")
+        assert out[0] == f"Examiner: {REDACTED}", marker
+        assert out[1] == f"{marker} {REDACTED}", marker
+        assert out[2] == f"{marker} {REDACTED}", marker
+        # The first line that isn't a marker and a name ends the list.
+        assert out[3] == "Time: 90 minutes"
+        assert out[4] == f"{marker} Jane Doe", marker
+
+
+def test_a_numbered_list_under_an_empty_label_is_redacted() -> None:
+    out = redact_text("Examiners:\n1. Thandi Mokoena\n2. Sipho Dlamini\nInstructions")
+    assert out == f"Examiners:\n1. {REDACTED}\n2. {REDACTED}\nInstructions"
+
+
+def test_numbered_questions_after_a_labelled_line_stay() -> None:
+    text = "Examiner: Prof A Smith\n1. Explain how a firewall filters packets. (5)\n2. List two"
+    out = redact_text(text).split("\n")
+    assert out[1:] == ["1. Explain how a firewall filters packets. (5)", "2. List two"]
+
+
+def test_capital_abbreviations_still_stay_after_the_new_rules() -> None:
+    assert redact_text("Plan a DR SITE in MS WORD.") == "Plan a DR SITE in MS WORD."
+    assert redact_text("Dr SITE") == "Dr SITE"  # no initial: not a name

@@ -314,9 +314,12 @@ Decision 0002. Everything goes through `app/ai/`; nothing else talks to a provid
       Gemini's `retryDelay`, or 2 s × 2ⁿ backoff, plus jitter) is at most `AI_MAX_WAIT_SECONDS` (20 s). Otherwise
       the model cools down (at least a minute).
     - Any other persistent 5xx (500, 502, 504) raises `AIUnavailable` (the job waits).
+    - A 400 saying the model couldn't produce valid JSON in JSON mode (Groq's `json_validate_failed`, "Failed to
+      generate JSON") moves to the next model like a 413: logged `invalid_json`, no cooldown, counted as a call that
+      ran. If every model fails that way, `AIInvalidOutput` (ADR 0036).
     - Any other refusal (400, 401, 404…) raises `AIRequestFailed` with the provider's message, and the job fails at
       once.
-    - Invalid output is repaired once at most and never moves to another model.
+    - A reply that doesn't validate is repaired once at most and never moves to another model.
   - **Cut off:** a reply with `finish_reason` `length` raises `AITruncated` (logged `truncated`, not repaired).
   - **Call budgets:** a caller can pass a `CallBudget` (calls and repairs for one unit of work, every fallback
     included). Topic jobs count their calls across retries from `ai_usage.job_id`. Requests turned away before

@@ -205,3 +205,21 @@ async def test_paper_pages_scrub_student_numbers_and_emails(
     assert "12345678" not in sent and "87654321" not in sent and "@" not in sent
     assert "[id]" in pages[0].text and "[email]" in pages[0].text
     assert pages[1].text == "Marked for [id] (5)"
+
+
+async def test_paper_pages_redact_names_on_text_layer_pages_too(
+    session: AsyncSession, alice: Rows
+) -> None:
+    """Text-layer pages are never transcribed, so they're redacted on the way out (ADR 0037);
+    a transcription stored under older rules gets today's rules the same way."""
+    named = "Examiner: Prof A Smith\n" + LONG
+    paper = await add_paper(
+        session, alice.user, alice.module, "ST1 2017", texts=[named, SHORT], scanned=frozenset()
+    )
+    await add_transcription(session, paper, 2, "Set by Prof AB SMITH. Question 2 (5)")
+
+    _, pages = await paper_pages_for_prompt(session, paper.id, user_id=alice.user.id)
+
+    assert pages[0].text.startswith("Examiner: [name]\n")
+    assert "Smith" not in pages[0].text
+    assert pages[1].text == "Set by [name]. Question 2 (5)"

@@ -23,6 +23,7 @@ from sqlalchemy.dialects.postgresql import insert
 from app.ai.client import CallBudget, get_llm_client
 from app.ai.errors import AICallLimitReached
 from app.ai.messages import Image
+from app.ai.redaction import redact_text
 from app.ai.sources import scrub_text, transcribable_pages, transcription_block
 from app.ai.usage import job_calls
 from app.core.config import get_settings
@@ -31,7 +32,6 @@ from app.models import Material, PageTranscription
 from app.services.errors import NotFound
 from app.services.past_papers.transcription import (
     PROMPT_VERSION,
-    redact_text,
     render_page,
     transcription_messages,
 )
