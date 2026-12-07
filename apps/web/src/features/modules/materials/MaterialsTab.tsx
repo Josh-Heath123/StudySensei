@@ -14,6 +14,12 @@ import { cn } from "@/lib/utils";
 import { Badge } from "@/ui/badge";
 import { Button } from "@/ui/button";
 import { ConfirmDialog } from "@/ui/confirm-dialog";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  MoreButton,
+} from "@/ui/dropdown-menu";
 import { Input } from "@/ui/input";
 import { Label } from "@/ui/label";
 import { NativeSelect } from "@/ui/native-select";
@@ -41,8 +47,19 @@ import {
   titleFrom,
   type MaterialKind,
 } from "./kinds";
+import { KindDialog } from "./KindDialog";
 import { MaterialSearch } from "./MaterialSearch";
 import { PagesDialog } from "./PagesDialog";
+import { PaperDialog } from "./PaperDialog";
+import {
+  leftOutText,
+  OWN_SCRIPT_HINT,
+  paperChip,
+  parseYear,
+  SITTING_LABELS,
+  SITTINGS,
+  type Sitting,
+} from "./paper";
 import { pageDetails, statusText, topicStateText, type StatusText } from "./status";
 
 type Staged = {
@@ -51,6 +68,10 @@ type Staged = {
   kind: MaterialKind;
   title: string;
   allowAi: boolean;
+  // Past papers only (sent when kind is past_paper).
+  year: string;
+  sitting: Sitting | "";
+  ownSubmission: boolean;
   state: "waiting" | "uploading" | "failed";
   error?: string;
 };
@@ -81,6 +102,9 @@ export function MaterialsTab({ moduleId }: { moduleId: string }) {
           kind: guessKind(file.name),
           title: titleFrom(file.name),
           allowAi: true,
+          year: "",
+          sitting: "",
+          ownSubmission: false,
           state: "waiting",
         });
     }
@@ -95,9 +119,21 @@ export function MaterialsTab({ moduleId }: { moduleId: string }) {
     setBusy(true);
     // One at a time: each is up to 50 MB, and each result is shown on its own row.
     for (const item of staged) {
+      const year = parseYear(item.year);
+      if (item.kind === "past_paper" && "error" in year) {
+        change(item.key, { state: "failed", error: year.error });
+        continue;
+      }
       change(item.key, { state: "uploading", error: undefined });
       try {
-        await upload.mutateAsync(item);
+        await upload.mutateAsync({
+          ...item,
+          paper: {
+            year: "value" in year ? year.value : null,
+            sitting: item.sitting || null,
+            ownSubmission: item.ownSubmission,
+          },
+        });
         setStaged((current) => current.filter((s) => s.key !== item.key));
       } catch (error) {
         change(item.key, { state: "failed", error: (error as Error).message });
@@ -267,6 +303,7 @@ function StagedRow({
   onRemove: () => void;
 }) {
   const id = useId();
+  const own = item.kind === "past_paper" && item.ownSubmission;
   return (
     <li className="grid gap-3 py-4" aria-label={item.file.name}>
       <div className="flex items-center justify-between gap-3">
@@ -311,16 +348,76 @@ function StagedRow({
           </NativeSelect>
         </div>
       </div>
-      <label className="flex items-center gap-2 text-sm">
-        <input
-          type="checkbox"
-          className="accent-primary size-5"
-          checked={item.allowAi}
-          disabled={disabled}
-          onChange={(event) => onChange({ allowAi: event.target.checked })}
-        />
-        Allow AI processing
-      </label>
+      {item.kind === "past_paper" && (
+        <div className="grid gap-3 sm:grid-cols-[1fr_2fr]">
+          <div className="grid gap-1">
+            <Label htmlFor={`${id}-year`}>Year</Label>
+            <Input
+              id={`${id}-year`}
+              type="number"
+              inputMode="numeric"
+              min={1990}
+              max={2100}
+              placeholder="e.g. 2017"
+              value={item.year}
+              disabled={disabled}
+              onChange={(event) => onChange({ year: event.target.value })}
+            />
+          </div>
+          <div className="grid gap-1">
+            <Label htmlFor={`${id}-sitting`}>Sitting</Label>
+            <NativeSelect
+              id={`${id}-sitting`}
+              value={item.sitting}
+              disabled={disabled}
+              onChange={(event) => onChange({ sitting: event.target.value as Sitting | "" })}
+            >
+              <option value="">Not set</option>
+              {SITTINGS.map((sitting) => (
+                <option key={sitting} value={sitting}>
+                  {SITTING_LABELS[sitting]}
+                </option>
+              ))}
+            </NativeSelect>
+          </div>
+        </div>
+      )}
+      <div className="flex flex-wrap gap-x-6 gap-y-2">
+        {item.kind === "past_paper" && (
+          <label className="flex items-center gap-2 text-sm">
+            <input
+              type="checkbox"
+              className="accent-primary size-5"
+              checked={item.ownSubmission}
+              disabled={disabled}
+              onChange={(event) =>
+                onChange(
+                  event.target.checked
+                    ? { ownSubmission: true, allowAi: false }
+                    : { ownSubmission: false },
+                )
+              }
+            />
+            This is my own answered script
+          </label>
+        )}
+        <label className="flex items-center gap-2 text-sm">
+          <input
+            type="checkbox"
+            className="accent-primary size-5"
+            checked={item.allowAi && !own}
+            disabled={disabled || own}
+            aria-describedby={own ? `${id}-own` : undefined}
+            onChange={(event) => onChange({ allowAi: event.target.checked })}
+          />
+          Allow AI processing
+        </label>
+      </div>
+      {own && (
+        <p id={`${id}-own`} className="text-muted -mt-1 text-xs">
+          {OWN_SCRIPT_HINT}
+        </p>
+      )}
       {item.state === "uploading" && <p className="text-muted text-sm">Uploading…</p>}
       {item.state === "failed" && (
         <p role="alert" className="text-danger text-sm">
@@ -348,6 +445,10 @@ function MaterialRow({
   const remove = useDeleteMaterial(moduleId);
   const [deleting, setDeleting] = useState(false);
   const [viewing, setViewing] = useState(false);
+  const [dialog, setDialog] = useState<"paper" | "kind" | null>(null);
+  const paper = material.paper;
+  const chip = paper ? paperChip(paper) : null;
+  const ownScript = paper?.own_submission ?? false;
   const status = statusText(material);
   // One muted line of file facts; the kind sits by the title, the state in the chip.
   const details = [
@@ -368,6 +469,25 @@ function MaterialRow({
             <span key={detail}>{detail}</span>
           ))}
         </p>
+        {paper && (
+          <p className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs">
+            {chip ? (
+              <Badge variant="secondary">{chip}</Badge>
+            ) : (
+              <button
+                type="button"
+                className="text-link cursor-pointer font-medium underline-offset-2 hover:underline"
+                onClick={() => setDialog("paper")}
+              >
+                Add year and sitting
+              </button>
+            )}
+            {ownScript && <span className="text-muted">Own script: never sent to AI</span>}
+            {paper.excluded_page_count > 0 && (
+              <span className="text-muted">{leftOutText(paper.excluded_page_count)}</span>
+            )}
+          </p>
+        )}
         <StatusChip material={material} status={status} />
         {topicLine && (
           <p
@@ -391,7 +511,7 @@ function MaterialRow({
           type="checkbox"
           className="accent-primary size-5"
           checked={material.allow_ai}
-          disabled={update.isPending}
+          disabled={update.isPending || ownScript}
           onChange={(event) =>
             update.mutate({ id: material.id, changes: { allow_ai: event.target.checked } })
           }
@@ -429,6 +549,15 @@ function MaterialRow({
           Retry
         </Button>
       )}
+      <DropdownMenu>
+        <MoreButton label={`Actions for ${material.title}`} />
+        <DropdownMenuContent>
+          {paper && (
+            <DropdownMenuItem onSelect={() => setDialog("paper")}>Paper details</DropdownMenuItem>
+          )}
+          <DropdownMenuItem onSelect={() => setDialog("kind")}>Change kind</DropdownMenuItem>
+        </DropdownMenuContent>
+      </DropdownMenu>
       <Button
         variant="ghost"
         size="icon-sm"
@@ -438,6 +567,12 @@ function MaterialRow({
         <Trash2 aria-hidden />
       </Button>
       {viewing && <PagesDialog material={material} onClose={() => setViewing(false)} />}
+      {dialog === "paper" && (
+        <PaperDialog material={material} moduleId={moduleId} onClose={() => setDialog(null)} />
+      )}
+      {dialog === "kind" && (
+        <KindDialog material={material} moduleId={moduleId} onClose={() => setDialog(null)} />
+      )}
       <ConfirmDialog
         open={deleting}
         onOpenChange={setDeleting}

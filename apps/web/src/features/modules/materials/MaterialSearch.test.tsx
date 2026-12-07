@@ -23,6 +23,7 @@ function aMaterial(overrides: Partial<Material> = {}): Material {
     error: null,
     retrying: false,
     allow_ai: true,
+    paper: null,
     created_at: "2026-11-13T10:00:00Z",
     updated_at: "2026-11-13T10:00:00Z",
     ...overrides,

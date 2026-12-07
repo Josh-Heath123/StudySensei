@@ -5,11 +5,21 @@ import { unwrap } from "@/lib/api/errors";
 import type { components } from "@/lib/api/schema";
 
 import type { MaterialKind } from "./kinds";
+import type { Sitting } from "./paper";
 
 export type Material = components["schemas"]["MaterialOut"];
 export type MaterialChanges = components["schemas"]["MaterialUpdate"];
 
-export type NewMaterial = { file: File; kind: MaterialKind; title: string; allowAi: boolean };
+/** A past paper's details at upload (sent only for kind past_paper). */
+export type NewPaper = { year: number | null; sitting: Sitting | null; ownSubmission: boolean };
+
+export type NewMaterial = {
+  file: File;
+  kind: MaterialKind;
+  title: string;
+  allowAi: boolean;
+  paper?: NewPaper;
+};
 
 /** How often the list refreshes while something is still being processed. */
 export const POLL_MS = 2000;
@@ -50,22 +60,38 @@ export const materialFileUrl = (materialId: string) => `${API_URL}/materials/${m
 export function useUploadMaterial(moduleId: string) {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: ({ file, kind, title, allowAi }: NewMaterial) =>
-      unwrap(
+    mutationFn: ({ file, kind, title, allowAi, paper }: NewMaterial) => {
+      // The API refuses past-paper fields on any other kind.
+      const details = kind === "past_paper" ? paper : undefined;
+      return unwrap(
         api.POST("/modules/{module_id}/materials", {
           params: { path: { module_id: moduleId } },
           // OpenAPI types a binary field as a string; the File goes into the form below.
-          body: { file: file.name, kind, title: title.trim() || null, allow_ai: allowAi },
+          body: {
+            file: file.name,
+            kind,
+            title: title.trim() || null,
+            allow_ai: details?.ownSubmission ? false : allowAi,
+            year: details?.year ?? null,
+            sitting: details?.sitting ?? null,
+            own_submission: details ? details.ownSubmission : null,
+          },
           bodySerializer: (body) => {
             const form = new FormData();
             form.append("file", file, file.name);
             form.append("kind", body.kind);
             if (body.title) form.append("title", body.title);
             form.append("allow_ai", String(body.allow_ai));
+            if (body.year != null) form.append("year", String(body.year));
+            if (body.sitting) form.append("sitting", body.sitting);
+            if (body.own_submission != null) {
+              form.append("own_submission", String(body.own_submission));
+            }
             return form;
           },
         }),
-      ),
+      );
+    },
     onSettled: () => queryClient.invalidateQueries({ queryKey: materialKeys.list(moduleId) }),
   });
 }
@@ -77,7 +103,12 @@ function useMaterialMutation<TArgs>(
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn,
-    onSettled: () => queryClient.invalidateQueries({ queryKey: materialKeys.list(moduleId) }),
+    onSettled: () =>
+      Promise.all([
+        queryClient.invalidateQueries({ queryKey: materialKeys.list(moduleId) }),
+        // A change of kind adds or removes a past paper's details.
+        queryClient.invalidateQueries({ queryKey: ["materials", "paper"] }),
+      ]),
   });
 }
 
@@ -104,6 +135,42 @@ export function useRetryMaterial(moduleId: string) {
   return useMaterialMutation(moduleId, (id: string) =>
     unwrap(api.POST("/materials/{material_id}/retry", { params: { path: { material_id: id } } })),
   );
+}
+
+// --- Past papers (ADR 0033) ------------------------------------------------------------
+
+export type PastPaper = components["schemas"]["PastPaperOut"];
+export type PastPaperChanges = components["schemas"]["PastPaperUpdate"];
+
+const paperKey = (materialId: string) => ["materials", "paper", materialId] as const;
+
+/** A past paper's details; `enabled` false for any other kind. */
+export function usePaper(materialId: string, enabled = true) {
+  return useQuery({
+    queryKey: paperKey(materialId),
+    enabled,
+    queryFn: () =>
+      unwrap(
+        api.GET("/materials/{material_id}/paper", {
+          params: { path: { material_id: materialId } },
+        }),
+      ),
+  });
+}
+
+export function useUpdatePaper(moduleId: string, materialId: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (changes: PastPaperChanges) =>
+      unwrap(
+        api.PATCH("/materials/{material_id}/paper", {
+          params: { path: { material_id: materialId } },
+          body: changes,
+        }),
+      ),
+    onSuccess: (paper) => queryClient.setQueryData(paperKey(materialId), paper),
+    onSettled: () => queryClient.invalidateQueries({ queryKey: materialKeys.list(moduleId) }),
+  });
 }
 
 export type PageSummary = components["schemas"]["PageSummary"];

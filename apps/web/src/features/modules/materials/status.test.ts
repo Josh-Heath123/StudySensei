@@ -16,6 +16,7 @@ const material = (overrides: Partial<Material>): Material => ({
   error: null,
   retrying: false,
   allow_ai: true,
+  paper: null,
   created_at: "",
   updated_at: "",
   ...overrides,
