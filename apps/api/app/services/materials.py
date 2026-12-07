@@ -19,6 +19,7 @@ from sqlalchemy import delete, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.ai.sources import scrub_title
 from app.jobs import queue
 from app.jobs.kinds import EXTRACT_TEXT
 from app.models import Job, Material, MaterialPage
@@ -68,7 +69,9 @@ async def _spooled(source: BinaryIO, limit: int) -> AsyncIterator[Spooled]:
 
 
 def _title_from(filename: str) -> str:
-    stem = PurePath(filename).stem.replace("_", " ").strip()
+    """A default title from the file name, without student-number or email shapes (titles go
+    into prompts). A title the student types is kept as typed."""
+    stem = scrub_title(PurePath(filename).stem.replace("_", " ")).strip()
     return (stem or "Untitled")[:200]
 
 

@@ -2,12 +2,18 @@
 
 Free-tier providers may use prompts (decision 0002), so:
 - materials with ``allow_ai`` off are filtered out **in the query**, not afterwards;
-- only course content goes out: the material's title and its page text. Never the
-  original file name (it can carry a student number) or anything about the user.
+- past papers, tests and assignments (``ASSESSMENT_KINDS``) never go out as tutor or
+  practice sources: ``chunks_for_prompt`` and ``first_chunks_on_pages`` leave them out in
+  the query. They reach AI only through the paper pipeline (``material_pages_for_prompt``),
+  which refuses a student's own script and leaves out the pages they excluded (ADR 0033);
+- only course content goes out: the material's title (through ``scrub_title``, which drops
+  student-number and email shapes) and its page text. Never the original file name (it can
+  carry a student number) or anything about the user.
 
 Every query is scoped by ``user_id``; another user's IDs simply return nothing.
 """
 
+import re
 import uuid
 from collections.abc import Sequence
 from dataclasses import dataclass
@@ -19,6 +25,33 @@ from app.models import Chunk, Material, MaterialPage
 from app.services.errors import Invalid, NotFound
 
 AI_OFF = "AI is turned off for this material."
+OWN_SUBMISSION = "This is your own submission. It's never sent to AI."
+
+# Assessments: search and the viewer show them, but they're never tutor or practice sources.
+ASSESSMENT_KINDS = ("past_paper", "test", "assignment")
+
+# A student number (7 or more digits, with an optional leading letter such as "u") or anything
+# shaped like an email (any whitespace-delimited run holding an "@").
+_EMAILISH = re.compile(r"\S*@\S*")
+_NUMBERISH = re.compile(r"[A-Za-z]?\d{7,}")
+_SPACES = re.compile(r"\s+")
+
+
+def scrub_title(title: str) -> str:
+    """The title without student-number or email shapes, for a prompt or a default title.
+
+    A title without them comes back unchanged; otherwise they're removed and the spaces left
+    behind collapse. Idempotent.
+    """
+    scrubbed = title
+    while True:
+        cleaned = _NUMBERISH.sub(" ", _EMAILISH.sub(" ", scrubbed))
+        if cleaned == scrubbed:
+            break
+        scrubbed = cleaned
+    if scrubbed == title:
+        return title
+    return _SPACES.sub(" ", scrubbed).strip()
 
 # Every system prompt that carries course text says this, and the text sits inside tags
 # labelled as material (``<material>``).
@@ -49,12 +82,26 @@ class SourcePage:
     is_scanned: bool = False
 
 
+def _source_chunk(
+    chunk_id: uuid.UUID,
+    material_id: uuid.UUID,
+    material_title: str,
+    page_number: int,
+    text: str,
+    page_title: str | None,
+) -> SourceChunk:
+    return SourceChunk(
+        chunk_id, material_id, scrub_title(material_title), page_number, text, page_title
+    )
+
+
 async def chunks_for_prompt(
     session: AsyncSession, chunk_ids: Sequence[uuid.UUID], *, user_id: uuid.UUID
 ) -> list[SourceChunk]:
-    """The chunks that may go to the AI, in the order asked for.
+    """The chunks that may go to the AI as sources, in the order asked for.
 
-    Chunks of materials with ``allow_ai`` off (or of another user) are left out.
+    Chunks of materials with ``allow_ai`` off, of an assessment kind, or of another user are
+    left out.
     """
     if not chunk_ids:
         return []
@@ -78,9 +125,10 @@ async def chunks_for_prompt(
             Chunk.user_id == user_id,
             Chunk.id.in_(chunk_ids),
             Material.allow_ai.is_(True),
+            Material.kind.not_in(ASSESSMENT_KINDS),
         )
     )
-    found = {row[0]: SourceChunk(*row) for row in rows}
+    found = {row[0]: _source_chunk(*row) for row in rows}
     return [found[chunk_id] for chunk_id in chunk_ids if chunk_id in found]
 
 
@@ -90,9 +138,10 @@ async def first_chunks_on_pages(
     *,
     user_id: uuid.UUID,
 ) -> dict[tuple[uuid.UUID, int], SourceChunk]:
-    """The first chunk of each (material, page) that may go to the AI.
+    """The first chunk of each (material, page) that may go to the AI as a source.
 
-    Pages of materials with ``allow_ai`` off (or of another user) are left out.
+    Pages of materials with ``allow_ai`` off, of an assessment kind, or of another user are
+    left out.
     """
     if not pages:
         return {}
@@ -116,12 +165,13 @@ async def first_chunks_on_pages(
             Chunk.user_id == user_id,
             tuple_(Chunk.material_id, Chunk.page_number).in_(list(pages)),
             Material.allow_ai.is_(True),
+            Material.kind.not_in(ASSESSMENT_KINDS),
         )
         .order_by(Chunk.material_id, Chunk.page_number, Chunk.position)
     )
     first: dict[tuple[uuid.UUID, int], SourceChunk] = {}
     for row in rows:
-        first.setdefault((row[1], row[3]), SourceChunk(*row))
+        first.setdefault((row[1], row[3]), _source_chunk(*row))
     return first
 
 
@@ -158,7 +208,7 @@ async def material_pages_for_prompt(
         )
         .order_by(MaterialPage.page_number)
     )
-    return material.title, [
+    return scrub_title(material.title), [
         SourcePage(number, title, "" if scanned else text, scanned)
         for number, title, text, scanned in rows
     ]

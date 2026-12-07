@@ -8,7 +8,13 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.ai.messages import system, user
-from app.ai.sources import AI_OFF, chunks_for_prompt, material_pages_for_prompt
+from app.ai.sources import (
+    AI_OFF,
+    ASSESSMENT_KINDS,
+    chunks_for_prompt,
+    first_chunks_on_pages,
+    material_pages_for_prompt,
+)
 from app.models import Chunk, Material, User
 from app.services.errors import Invalid, NotFound
 from tests.academics.conftest import Rows, make_rows
@@ -128,3 +134,55 @@ async def test_a_prompt_built_from_sources_never_carries_private_text(
     assert PRIVATE not in sent
     assert "u00000000" not in sent
     assert alice.user.email not in sent
+
+
+async def test_assessment_chunks_are_never_sources_even_with_ai_on(
+    session: AsyncSession, alice: Rows, tmp_path: Path
+) -> None:
+    """Past papers, tests and assignments reach AI only through the paper pipeline (ADR 0033)."""
+    assert ASSESSMENT_KINDS == ("past_paper", "test", "assignment")
+    notes = await add_material(session, alice.user, alice.module, "Notes", [Page(SHARED)])
+    notes.kind = "notes"
+    assessments = []
+    for kind in ASSESSMENT_KINDS:
+        material = await add_material(session, alice.user, alice.module, kind, [Page(PRIVATE)])
+        material.kind = kind  # allow_ai stays on
+        assessments.append(material)
+    notes_id, user_id = notes.id, alice.user.id
+    every = [notes, *assessments]
+    ids_in_order = [m.id for m in every]
+    await session.commit()
+    await run_jobs(session, tmp_path)
+
+    assert set(
+        await session.scalars(select(Material.allow_ai).where(Material.id.in_(ids_in_order)))
+    ) == {True}
+    ids = list(
+        await session.scalars(select(Chunk.id).where(Chunk.material_id.in_(ids_in_order)))
+    )
+    assert len(ids) == 4
+    found = await chunks_for_prompt(session, ids, user_id=user_id)
+    assert [c.text for c in found] == [SHARED]
+
+    pages = [(material_id, 1) for material_id in ids_in_order]
+    first = await first_chunks_on_pages(session, pages, user_id=user_id)
+    assert list(first) == [(notes_id, 1)]
+    assert first[(notes_id, 1)].text == SHARED
+
+
+async def test_titles_in_prompts_are_scrubbed(
+    session: AsyncSession, alice: Rows, tmp_path: Path
+) -> None:
+    deck = await add_material(
+        session, alice.user, alice.module, "u12345678 Week 3 a@b.co", [Page(SHARED)]
+    )
+    deck_id, user_id = deck.id, alice.user.id
+    await run_jobs(session, tmp_path)
+
+    ids = list(await session.scalars(select(Chunk.id).where(Chunk.material_id == deck_id)))
+    [chunk] = await chunks_for_prompt(session, ids, user_id=user_id)
+    assert chunk.material_title == "Week 3"
+    on_page = await first_chunks_on_pages(session, [(deck_id, 1)], user_id=user_id)
+    assert on_page[(deck_id, 1)].material_title == "Week 3"
+    title, _ = await material_pages_for_prompt(session, deck_id, user_id=user_id)
+    assert title == "Week 3"
