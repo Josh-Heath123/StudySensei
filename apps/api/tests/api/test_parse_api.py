@@ -5,7 +5,7 @@ Every text here is invented."""
 from decimal import Decimal
 
 from httpx import AsyncClient
-from sqlalchemy import func, select, update
+from sqlalchemy import delete, func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.jobs.kinds import PARSE_PAPER
@@ -178,7 +178,7 @@ async def test_only_a_past_paper_has_questions(
 ) -> None:
     paper = await add_paper(session, alice.user, alice.module, texts=[LONG])
     await session.execute(update(Material).where(Material.id == paper.id).values(kind="slides"))
-    await session.execute(PastPaper.__table__.delete().where(PastPaper.material_id == paper.id))
+    await session.execute(delete(PastPaper).where(PastPaper.material_id == paper.id))
     await session.commit()
     assert (await alice_api.get(f"/materials/{paper.id}/questions")).status_code == 404
     assert (await alice_api.post(f"/materials/{paper.id}/parse")).status_code == 404

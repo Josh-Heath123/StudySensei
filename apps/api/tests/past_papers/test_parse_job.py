@@ -5,6 +5,7 @@ the draft questions saved in one transaction; the paper re-checked before each c
 import json
 import uuid
 from dataclasses import dataclass
+from decimal import Decimal
 from pathlib import Path
 from typing import Any
 
@@ -162,7 +163,7 @@ async def test_a_paper_is_segmented_classified_and_saved_as_drafts(
     row = await paper_row(session, paper)
     assert row.parse_status == "needs_review"
     assert row.parse_model == f"gemini/{LONG_ROUTE}; gemini/{LONG_ROUTE}"
-    assert (row.ai_total, row.printed_total, row.parse_error) == (12, None, None)
+    assert (row.ai_total, row.printed_total, row.parse_error) == (Decimal(12), None, None)
     job = await session.scalar(select(Job).where(Job.kind == PARSE_PAPER))
     assert job is not None
     assert (job.payload["repeats"], job.payload["unknown_codes"]) == ([], 1)
@@ -201,7 +202,10 @@ async def test_b_runs_page_by_page_when_a_fails_twice(
 
     await parse(session, paper, tmp_path)
 
-    assert [(q.number, q.marks) for q in await questions(session, paper)] == [("1", 5), ("2", 7)]
+    assert [(q.number, q.marks) for q in await questions(session, paper)] == [
+        ("1", Decimal(5)),
+        ("2", Decimal(7)),
+    ]
     assert await purposes(session, paper) == [
         (PURPOSE_CLASSIFY, "ok"),
         (PURPOSE_SEGMENT, "invalid_json"),

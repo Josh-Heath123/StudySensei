@@ -11,6 +11,7 @@ from hypothesis import strategies as st
 
 from app.schemas.past_papers import Segmentation, SegmentedPart
 from app.services.past_papers.parsing import (
+    Check,
     QuestionFacts,
     TopicRow,
     build_questions,
@@ -163,8 +164,8 @@ def facts(
     return QuestionFacts(number, parent, marks, page, anchor, topics, no_good_topic)
 
 
-def kinds(found: list) -> dict[str, list]:  # type: ignore[type-arg]
-    return {c.kind: c for c in found}  # type: ignore[misc]
+def kinds(found: list[Check]) -> dict[str, Check]:
+    return {c.kind: c for c in found}
 
 
 def test_marks_total_compares_leaf_marks_with_the_printed_total_first() -> None:
