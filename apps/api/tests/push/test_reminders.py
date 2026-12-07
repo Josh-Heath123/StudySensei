@@ -182,11 +182,11 @@ async def test_a_moved_block_is_a_new_slot_and_reminded_again(
     copy = next(b for b in await blocks_of(session, moved) if b.start_at == target)
     assert copy.pinned
 
-    before = len(await reminder_jobs(session, user_a))
+    before = {j.id for j in await reminder_jobs(session, user_a)}
     assert await queue_reminders(session, target - timedelta(minutes=5)) >= 1
-    jobs = await reminder_jobs(session, user_a)
-    assert len(jobs) > before
-    assert jobs[-1].payload["payload"]["title"].endswith("at 20:00")
+    # The new job by id, not by position: both share the test transaction's created_at.
+    new = [j for j in await reminder_jobs(session, user_a) if j.id not in before]
+    assert [j.payload["payload"]["title"][-8:] for j in new] == ["at 20:00"]
 
 
 async def test_the_job_sends_to_every_device(
