@@ -6,8 +6,8 @@
   (against the matching files in the course folder), is excluded and never read.
 - Pages with someone's answers, marking or identity are listed in the key
   (``excluded_pages``, ``excluded_papers``) after reading every page by hand.
-- Names printed on a paper (examiners, staff) are redacted from text and masked on images
-  before anything is sent.
+- Names printed on a paper (examiners, staff) are redacted from text (``redact_text``, now in
+  ``app.services.past_papers.transcription``) and masked on images before anything is sent.
 """
 
 import fnmatch
@@ -20,17 +20,14 @@ from pathlib import Path
 from PIL import Image as PILImage
 from PIL import ImageDraw
 
+from app.services.past_papers.transcription import redact_text
 from spikes.s2_pastpapers.key import Box
+
+# Moved into the app (ADR 0034); re-exported for the spike's runs.
+__all__ = ["redact_text"]
 
 REPO_ROOT = Path(__file__).resolve().parents[4]
 LOCAL_NOTES = REPO_ROOT / "CLAUDE.local.md"
-
-_TITLE = r"(?:Prof|Professor|Dr|Mr|Mrs|Ms|Miss)\.?"
-_NAME = r"(?:\s+(?:[A-Z]\.\s*)*[A-Z][a-z'\-]+){1,3}"
-_INITIALS = r"(?:\s+(?:[A-Z]\.?\s*){1,3})?"
-STAFF_NAME = re.compile(rf"\b{_TITLE}{_INITIALS}{_NAME}")
-EXAMINER_LINE = re.compile(r"(?im)^(.*\bexaminers?\b\s*:?).*$")
-REDACTED = "[name]"
 
 
 @dataclass(frozen=True)
@@ -62,12 +59,6 @@ def submission_hashes(local: LocalPrivacy) -> set[str]:
         if path.is_file() and is_submission(path.name, local.submission_pattern):
             found.add(hashlib.sha256(path.read_bytes()).hexdigest())
     return found
-
-
-def redact_text(text: str) -> str:
-    """Names with a title ("Prof A. B. Name") and the rest of an "Examiner:" line."""
-    text = EXAMINER_LINE.sub(lambda m: f"{m.group(1)} {REDACTED}", text)
-    return STAFF_NAME.sub(REDACTED, text)
 
 
 def mask_png(png: bytes, boxes: tuple[Box, ...]) -> bytes:

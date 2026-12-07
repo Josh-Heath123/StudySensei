@@ -9,6 +9,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 
 from app.ai.messages import Image, Message, system, user
+from app.services.past_papers.transcription import TRANSCRIPTION_SYSTEM
 
 TYPES_GUIDE = """Question types (pick one):
 - recall: state, define, name or list facts.
@@ -51,17 +52,7 @@ PARTS_RULES_V1 = """How to list the parts:
 - Never invent a part that isn't printed. Never merge two printed parts that each carry marks."""
 
 
-TRANSCRIPTION_SYSTEM = (
-    "You transcribe one page of a university test paper into plain text for software that "
-    "splits papers into questions and counts their marks. Copy the printed text faithfully, top "
-    "to bottom. Keep every question number and label exactly as printed (Question 3, 3.2, a), "
-    "(ii)). Marks are the most important thing on the page: they are usually printed at the "
-    "right margin, in brackets ((5), [10], (2 marks)), on the part's line or just below it, and "
-    "they are easy to miss. Look along the right margin for each part and put its marks at the "
-    "end of that part's line, exactly as printed; never drop or move one. Keep tables as rows of "
-    "text. For a figure or diagram write [figure: a few words]. Leave out handwriting, stamps "
-    "and blank answer lines. Reply with the text only."
-)
+# Version 2 moved into the app (ADR 0034): ``TRANSCRIPTION_SYSTEM`` is imported above.
 # Run 1's prompt, kept for the record: it lost the right-margin marks of one scanned page.
 TRANSCRIPTION_SYSTEM_V1 = (
     "You transcribe one page of a university test paper into plain text for software "

@@ -149,7 +149,7 @@ Sizes: **S** is a handful of sessions, **M** about twice that, and **L** three t
 **Depends on:** Phases 2, 4, 5 and S2.
 
 - [x] `past_questions` + `past_question_topics` models, and past-paper upload with year and sitting
-- [ ] Opt-in transcription of scanned pages with a vision LLM (shows page count first)
+- [x] Opt-in transcription of scanned pages with a vision LLM (shows page count first)
 - [ ] Segmentation and classification prompts and schemas (from S2), plus a correction UI
 - [ ] Assessment-profile queries (exact counts) and a profile page with drill-down; hidden below 3 papers
 - [ ] Past questions in practice, timed paper mode, and profile weights feeding planner priority and tutor emphasis

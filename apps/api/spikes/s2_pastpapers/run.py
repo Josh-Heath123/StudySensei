@@ -31,6 +31,7 @@ from app.ai.routes import AIRole
 from app.ai.usage import TURNED_AWAY_OUTCOMES
 from app.core.config import get_settings
 from app.models import Chunk, ChunkTopic, Material, MaterialPage, Module, Topic
+from app.services.past_papers.transcription import RENDER_WIDTH
 from app.services.search.embedding import get_embedder
 from app.services.tutor.prompts import estimate_tokens
 from app.storage.base import blob_key
@@ -53,7 +54,6 @@ from spikes.s2_pastpapers.text import Anchor, cut_parts, needs_transcription
 
 LOCAL = Path(__file__).resolve().parent / ".local"
 # Page images are rendered this wide (pixels): readable marks, a modest image token count.
-RENDER_WIDTH = 1600
 # A request turned away as busy is tried again this many times, waiting at most this long.
 TRIES = 5
 MAX_WAIT = 120.0

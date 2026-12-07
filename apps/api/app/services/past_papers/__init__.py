@@ -17,7 +17,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.ai.sources import OWN_SUBMISSION
 from app.models import Material, PastPaper, PastQuestion
 from app.schemas.past_papers import PaperDetails, PastPaperOut, PastPaperUpdate
-from app.services.errors import Invalid, NotFound
+from app.services.errors import Conflict, Invalid, NotFound
 
 PAST_PAPER = "past_paper"
 ONLY_FOR_PAST_PAPERS = "Year, sitting, printed total and own script are only for past papers."
@@ -123,6 +123,16 @@ async def update_paper(
     await session.commit()
     paper, _ = await _paper(session, material_id, user_id=user_id)
     return await _out(session, paper, user_id=user_id)
+
+
+OWN_SCRIPT_KIND = "This is marked as your own script. Untick that in Paper details first."
+
+
+def check_kind_change(material: Material) -> None:
+    """``Conflict`` when a past paper marked as the student's own script would change kind:
+    its details (and with them the protection) would go (ADR 0034)."""
+    if material.paper is not None and material.paper.own_submission:
+        raise Conflict(OWN_SCRIPT_KIND)
 
 
 def check_allow_ai(material: Material, allow_ai: bool | None) -> None:

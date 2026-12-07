@@ -23,8 +23,8 @@ from sqlalchemy.orm import selectinload
 from app.ai.sources import scrub_title
 from app.jobs import queue
 from app.jobs.kinds import EXTRACT_TEXT
-from app.models import Job, Material, MaterialPage
-from app.schemas.materials import MaterialKind, MaterialUpdate
+from app.models import Job, Material, MaterialPage, PageTranscription
+from app.schemas.materials import MaterialKind, MaterialUpdate, PageOut
 from app.schemas.past_papers import PaperDetails
 from app.services import past_papers
 from app.services.academics.modules import get_module
@@ -182,12 +182,14 @@ async def update_material(
     session: AsyncSession, material_id: uuid.UUID, data: MaterialUpdate, *, user_id: uuid.UUID
 ) -> Material:
     """Change the title, kind or AI switch. A change of kind to or from past paper adds or
-    removes its details (and its questions) in the same transaction."""
+    removes its details (and its questions) in the same transaction. An own script can't
+    change kind (``Conflict``): its protection would go with its details (ADR 0034)."""
     material = await get_material(session, material_id, user_id=user_id)
     changes = data.model_dump(exclude_unset=True)
     past_papers.check_allow_ai(material, changes.get("allow_ai"))
     kind = changes.get("kind", material.kind)
     if material.kind == past_papers.PAST_PAPER and kind != past_papers.PAST_PAPER:
+        past_papers.check_kind_change(material)
         await past_papers.drop_paper(session, material)
     elif material.kind != past_papers.PAST_PAPER and kind == past_papers.PAST_PAPER:
         await past_papers.add_paper(session, material)
@@ -288,18 +290,36 @@ async def list_pages(
 
 async def get_page(
     session: AsyncSession, material_id: uuid.UUID, page_number: int, *, user_id: uuid.UUID
-) -> MaterialPage:
+) -> PageOut:
+    """One page's extracted text, and its transcription by AI when it has one (ADR 0034)."""
     await get_material(session, material_id, user_id=user_id)
-    page = await session.scalar(
-        select(MaterialPage).where(
-            MaterialPage.user_id == user_id,
-            MaterialPage.material_id == material_id,
-            MaterialPage.page_number == page_number,
+    row = (
+        await session.execute(
+            select(MaterialPage, PageTranscription.text)
+            .outerjoin(
+                PageTranscription,
+                (PageTranscription.material_id == MaterialPage.material_id)
+                & (PageTranscription.page_number == MaterialPage.page_number)
+                & (PageTranscription.user_id == MaterialPage.user_id),
+            )
+            .where(
+                MaterialPage.user_id == user_id,
+                MaterialPage.material_id == material_id,
+                MaterialPage.page_number == page_number,
+            )
         )
-    )
-    if page is None:
+    ).first()
+    if row is None:
         raise NotFound("Page")
-    return page
+    page, transcription = row
+    return PageOut(
+        page_number=page.page_number,
+        title=page.title,
+        char_count=page.char_count,
+        is_scanned=page.is_scanned,
+        text=page.text,
+        transcription=transcription,
+    )
 
 
 @dataclass

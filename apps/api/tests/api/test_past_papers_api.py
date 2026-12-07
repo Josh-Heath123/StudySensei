@@ -242,3 +242,34 @@ async def test_the_list_loads_papers_without_a_query_each(
     assert len(listed) == 5
     assert sorted(m["paper"]["year"] or 0 for m in listed) == [0, 2010, 2011, 2012, 2013]
     assert five == one
+
+
+# --- an own script keeps its protection through a kind change (ADR 0034) ----------------
+
+OWN_KIND = "This is marked as your own script. Untick that in Paper details first."
+
+
+async def test_an_own_script_cannot_change_kind_until_unticked(
+    alice_api: AsyncClient, alice: Rows, session: AsyncSession
+) -> None:
+    body = await upload_paper(alice_api, alice, own_submission="true")
+    material_id = body["id"]
+
+    refused = await alice_api.patch(f"/materials/{material_id}", json={"kind": "notes"})
+
+    assert refused.status_code == 409
+    assert OWN_KIND in refused.text
+    material = (await alice_api.get(f"/materials/{material_id}")).json()
+    assert (material["kind"], material["allow_ai"]) == ("past_paper", False)
+    assert material["paper"]["own_submission"] is True
+    row = await session.scalar(
+        select(PastPaper)
+        .where(PastPaper.material_id == uuid.UUID(material_id))
+        .execution_options(populate_existing=True)
+    )
+    assert row is not None and row.own_submission is True
+
+    await alice_api.patch(f"/materials/{material_id}/paper", json={"own_submission": False})
+    changed = await alice_api.patch(f"/materials/{material_id}", json={"kind": "notes"})
+    assert changed.status_code == 200
+    assert (changed.json()["kind"], changed.json()["paper"]) == ("notes", None)

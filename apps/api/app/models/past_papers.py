@@ -6,13 +6,16 @@
 - ``past_questions``: the marked parts of a paper (task 3 fills them), with a parent always on
   the same paper (composite self-FK through ``material_id``).
 - ``past_question_topics``: up to three topics per question, ranked, from the same module.
+- ``page_transcriptions``: the AI's reading of a scanned page of a past paper (ADR 0034),
+  stored after redaction and ``scrub_text``.
 
 Isolation follows ``app/models/academics.py``: composite FKs that carry ``user_id`` or
 ``module_id``, so no row can point at another user's row.
 
 ``excluded_pages`` is an array, not rows referencing ``material_pages``: re-extraction replaces
 a material's pages, and an FK cascade would silently drop the exclusions and make those pages
-sendable again.
+sendable again. ``page_transcriptions`` has no FK to ``material_pages`` for the same reason:
+a re-extraction would cascade away transcriptions that cost AI calls.
 """
 
 import uuid
@@ -29,6 +32,7 @@ from sqlalchemy import (
     Numeric,
     SmallInteger,
     String,
+    Text,
     UniqueConstraint,
     false,
     func,
@@ -179,3 +183,35 @@ class PastQuestionTopic(Base):
     user_id: Mapped[uuid.UUID]
     module_id: Mapped[uuid.UUID]
     rank: Mapped[int] = mapped_column(SmallInteger)
+
+
+class PageTranscription(Base):
+    """A scanned page's text as the vision model read it (ADR 0034), after ``redact_text`` and
+    ``scrub_text``. Keyed by (material, page): one per page, kept when pages are re-extracted."""
+
+    __tablename__ = "page_transcriptions"
+    __table_args__ = (
+        ForeignKeyConstraint(
+            ["material_id", "user_id"], ["materials.id", "materials.user_id"], ondelete="CASCADE"
+        ),
+        ForeignKeyConstraint(
+            ["material_id", "module_id"],
+            ["materials.id", "materials.module_id"],
+            ondelete="CASCADE",
+        ),
+        CheckConstraint("page_number >= 1", name="ck_page_transcriptions_page_number"),
+    )
+    __mapper_args__ = {"eager_defaults": True}  # noqa: RUF012 (as in TimestampedBase)
+
+    material_id: Mapped[uuid.UUID] = mapped_column(primary_key=True)
+    page_number: Mapped[int] = mapped_column(Integer, primary_key=True)
+    user_id: Mapped[uuid.UUID]
+    module_id: Mapped[uuid.UUID]
+    text: Mapped[str] = mapped_column(Text)
+    # "provider/model" that read it, and the transcription prompt's version.
+    model: Mapped[str | None] = mapped_column(String(120))
+    prompt_version: Mapped[int | None] = mapped_column(SmallInteger)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), onupdate=func.now()
+    )

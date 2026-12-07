@@ -2170,7 +2170,7 @@
           "materials"
         ],
         "summary": "Update Material",
-        "description": "Change the title, the kind or whether AI may process it.\n\nChanging the kind away from past paper removes its details and past questions. Turning AI\non for your own script is a 422.",
+        "description": "Change the title, the kind or whether AI may process it.\n\nChanging the kind away from past paper removes its details and past questions; for your\nown script it's a 409 (untick that first). Turning AI on for your own script is a 422.",
         "operationId": "update_material_materials__material_id__patch",
         "parameters": [
           {
@@ -2349,6 +2349,92 @@
         }
       }
     },
+    "/materials/{material_id}/transcription": {
+      "get": {
+        "tags": [
+          "materials"
+        ],
+        "summary": "Get Transcription",
+        "description": "A past paper's scanned pages: those that may be transcribed now, those done, why none\nmay go (if so) and the job's state. 404 unless the material is yours and a past paper.",
+        "operationId": "get_transcription_materials__material_id__transcription_get",
+        "parameters": [
+          {
+            "name": "material_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Material Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TranscriptionOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "materials"
+        ],
+        "summary": "Start Transcription",
+        "description": "Send the paper's scanned pages to AI to be transcribed (ADR 0034). 409 while a\ntranscription of it is queued or running; 422 with the reason when no page may go.",
+        "operationId": "start_transcription_materials__material_id__transcription_post",
+        "parameters": [
+          {
+            "name": "material_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Material Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TranscriptionOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/materials/{material_id}/retry": {
       "post": {
         "tags": [
@@ -2447,7 +2533,7 @@
           "materials"
         ],
         "summary": "Get Page",
-        "description": "One page's extracted text.",
+        "description": "One page's extracted text, and its transcription by AI when it has one.",
         "operationId": "get_page_materials__material_id__pages__page_number__get",
         "parameters": [
           {
@@ -8318,6 +8404,17 @@
           "text": {
             "type": "string",
             "title": "Text"
+          },
+          "transcription": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Transcription"
           }
         },
         "type": "object",
@@ -11509,6 +11606,72 @@
         "additionalProperties": false,
         "type": "object",
         "title": "TopicUpdate"
+      },
+      "TranscriptionOut": {
+        "properties": {
+          "pages_needed": {
+            "items": {
+              "type": "integer"
+            },
+            "type": "array",
+            "title": "Pages Needed"
+          },
+          "pages_done": {
+            "items": {
+              "type": "integer"
+            },
+            "type": "array",
+            "title": "Pages Done"
+          },
+          "blocked": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "ai_off",
+                  "own_script",
+                  "details_missing",
+                  "nothing_to_do"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Blocked"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "idle",
+              "queued",
+              "running",
+              "failed"
+            ],
+            "title": "Status"
+          },
+          "error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error"
+          }
+        },
+        "type": "object",
+        "required": [
+          "pages_needed",
+          "pages_done",
+          "blocked",
+          "status",
+          "error"
+        ],
+        "title": "TranscriptionOut",
+        "description": "A past paper's scanned pages and their transcription by AI (ADR 0034)."
       },
       "ValidationError": {
         "properties": {

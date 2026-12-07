@@ -184,3 +184,21 @@ async def test_titles_in_prompts_are_scrubbed(
     assert on_page[(deck_id, 1)].material_title == "Week 3"
     title, _ = await material_pages_for_prompt(session, deck_id, user_id=user_id)
     assert title == "Week 3"
+
+
+async def test_page_text_in_prompts_is_scrubbed(
+    session: AsyncSession, alice: Rows, tmp_path: Path
+) -> None:
+    # A study guide quoting a student's number and email: page text goes to AI whole.
+    quoted = "Model answer by u12345678 (someone@example.com): use REST."
+    guide = await add_material(session, alice.user, alice.module, "Study guide", [Page(quoted)])
+    guide_id, user_id = guide.id, alice.user.id
+    await run_jobs(session, tmp_path)
+
+    ids = list(await session.scalars(select(Chunk.id).where(Chunk.material_id == guide_id)))
+    [chunk] = await chunks_for_prompt(session, ids, user_id=user_id)
+    on_page = await first_chunks_on_pages(session, [(guide_id, 1)], user_id=user_id)
+    _, [page] = await material_pages_for_prompt(session, guide_id, user_id=user_id)
+    for text in (chunk.text, on_page[(guide_id, 1)].text, page.text):
+        assert "12345678" not in text and "@" not in text
+        assert "[id]" in text and "[email]" in text

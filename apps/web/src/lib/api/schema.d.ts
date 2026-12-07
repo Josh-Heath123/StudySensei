@@ -721,8 +721,8 @@ export interface paths {
      * Update Material
      * @description Change the title, the kind or whether AI may process it.
      *
-     *     Changing the kind away from past paper removes its details and past questions. Turning AI
-     *     on for your own script is a 422.
+     *     Changing the kind away from past paper removes its details and past questions; for your
+     *     own script it's a 409 (untick that first). Turning AI on for your own script is a 422.
      */
     patch: operations["update_material_materials__material_id__patch"];
     trace?: never;
@@ -752,6 +752,32 @@ export interface paths {
      *     your own script turns AI off for it; AI stays off when you unmark it.
      */
     patch: operations["update_paper_materials__material_id__paper_patch"];
+    trace?: never;
+  };
+  "/materials/{material_id}/transcription": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Get Transcription
+     * @description A past paper's scanned pages: those that may be transcribed now, those done, why none
+     *     may go (if so) and the job's state. 404 unless the material is yours and a past paper.
+     */
+    get: operations["get_transcription_materials__material_id__transcription_get"];
+    put?: never;
+    /**
+     * Start Transcription
+     * @description Send the paper's scanned pages to AI to be transcribed (ADR 0034). 409 while a
+     *     transcription of it is queued or running; 422 with the reason when no page may go.
+     */
+    post: operations["start_transcription_materials__material_id__transcription_post"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
     trace?: never;
   };
   "/materials/{material_id}/retry": {
@@ -803,7 +829,7 @@ export interface paths {
     };
     /**
      * Get Page
-     * @description One page's extracted text.
+     * @description One page's extracted text, and its transcription by AI when it has one.
      */
     get: operations["get_page_materials__material_id__pages__page_number__get"];
     put?: never;
@@ -2987,6 +3013,8 @@ export interface components {
       is_scanned: boolean;
       /** Text */
       text: string;
+      /** Transcription */
+      transcription?: string | null;
     };
     /**
      * PageSummary
@@ -4177,6 +4205,25 @@ export interface components {
       name?: string | null;
       /** Description */
       description?: string | null;
+    };
+    /**
+     * TranscriptionOut
+     * @description A past paper's scanned pages and their transcription by AI (ADR 0034).
+     */
+    TranscriptionOut: {
+      /** Pages Needed */
+      pages_needed: number[];
+      /** Pages Done */
+      pages_done: number[];
+      /** Blocked */
+      blocked: ("ai_off" | "own_script" | "details_missing" | "nothing_to_do") | null;
+      /**
+       * Status
+       * @enum {string}
+       */
+      status: "idle" | "queued" | "running" | "failed";
+      /** Error */
+      error: string | null;
     };
     /** ValidationError */
     ValidationError: {
@@ -5844,6 +5891,68 @@ export interface operations {
         };
         content: {
           "application/json": components["schemas"]["PastPaperOut"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  get_transcription_materials__material_id__transcription_get: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        material_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["TranscriptionOut"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  start_transcription_materials__material_id__transcription_post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        material_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["TranscriptionOut"];
         };
       };
       /** @description Validation Error */
